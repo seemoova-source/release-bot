@@ -20,7 +20,7 @@ const token = fs.readFileSync(o['token-file'], 'utf8').trim();
 async function send(chat) {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: false }),
+    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
   });
   const d = await r.json();
   if (!d.ok) throw new Error(d.description || r.status);
