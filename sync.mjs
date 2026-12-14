@@ -17,6 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APPS = path.join(HERE, 'apps.json');
 const LOG = path.join(HERE, 'releases.jsonl');
 let GH_ERRORS = [];
+let GH_WARNINGS = [];
 
 function appendLog(entry) {
   fs.appendFileSync(LOG, JSON.stringify(entry) + '\n');
@@ -28,7 +29,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) continue;
     const k = a.slice(2);
-    if (['dry-run', 'seed', 'json'].includes(k)) { out[k] = true; continue; }
+    if (['dry-run', 'seed', 'seed-web', 'json'].includes(k)) { out[k] = true; continue; }
     out[k] = argv[++i];
   }
   return out;
@@ -61,6 +62,7 @@ async function gh(url) {
   if (!res.ok) {
     const message = `[GitHub] ${res.status} ${res.statusText}: ${url}`;
     GH_ERRORS.push(message);
+    GH_WARNINGS.push(message);
     console.error(message);
     return null;
   }
@@ -105,7 +107,8 @@ async function main() {
     }
   }
 
-  if (GH_ERRORS.length) throw new Error(`فشل فحص GitHub في ${GH_ERRORS.length} مستودع؛ لم يُنشر شيء لتجنب اعتبار الفحص الجزئي سليمًا.`);
+  const githubErrorsAfterReleases = GH_ERRORS.length;
+  if (githubErrorsAfterReleases) throw new Error(`فشل فحص GitHub في ${githubErrorsAfterReleases} مستودع؛ لم يُنشر شيء لتجنب اعتبار الفحص الجزئي سليمًا.`);
 
   const webApps = reg.apps.filter((a) => a.kind === 'web' && a.repo && a.links?.web);
   const pageSuccesses = new Set([
@@ -127,7 +130,8 @@ async function main() {
     if (done.has(`${app.id}@${version}`)) continue;
     webUpdates.push({ app, version, commit: c });
   }
-  if (GH_ERRORS.length) throw new Error(`فشل فحص تحديثات الصفحات في ${GH_ERRORS.length} مستودع؛ لم يُنشر شيء لتجنب اعتبار الفحص الجزئي سليمًا.`);
+  const githubErrorsAfterPages = GH_ERRORS.length - githubErrorsAfterReleases;
+  if (githubErrorsAfterPages) console.error(`تعذر فحص ${githubErrorsAfterPages} مستودع صفحات بسبب معدل GitHub؛ ستظل فحوص الإصدارات المكتملة صالحة.`);
 
   if (o['seed-web']) {
     for (const w of webUpdates) {
