@@ -396,7 +396,7 @@ def make_cover(req: dict, out_path: str, want_ai: bool = True) -> dict:
     author = (req.get("author") or "").strip()
     brief = brief_from_request(req)
 
-    seed = int(hashlib.sha256(title.encode()).hexdigest()[:8], 16)
+    seed = int(hashlib.sha256(title.encode()).hexdigest()[:8], 16) % 2147483647
     bg = None
     how = "procedural"
     if want_ai:
