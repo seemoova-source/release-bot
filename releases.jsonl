@@ -110,3 +110,5 @@
 {"ts": "2026-12-14T21:03:00+02:00", "app": "rawi-studio", "name": "rawi-studio", "version": "web:f02485b683f99f7d36196310a3db6efdeeda5f4c", "seeded": true, "web": true}
 {"ts": "2026-12-14T21:03:00+02:00", "app": "siraj-web", "name": "siraj-web", "version": "web:3b2c9addc21ecb49671e608b194d6222d61e7b66", "seeded": true, "web": true}
 {"ts": "2026-12-14T21:03:00+02:00", "app": "seven-chapters", "name": "seven-chapters", "version": "web:2fa132b6652948d491120b3d2e379ed4c121e41e", "seeded": true, "web": true}
+{"ts":"2026-12-14T19:05:08.959Z","app":"sarab","name":"سَراب","version":"1.7.84","chat":"-1005969620124","message_id":32,"auto":true}
+{"ts":"2026-12-14T19:05:09.526Z","app":"sarab-android","name":"سَراب أندرويد","version":"1.7.84","chat":"-1005969620124","message_id":33,"auto":true}

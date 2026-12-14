@@ -91,7 +91,7 @@
         "android",
         "windows"
       ],
-      "version": "1.7.83",
+      "version": "1.7.84",
       "repo": "seemoova-source/siraj-reading",
       "tag_prefix": "sarrab-v",
       "links": {
@@ -306,7 +306,7 @@
       "platforms": [
         "android"
       ],
-      "version": "1.7.83",
+      "version": "1.7.84",
       "repo": "seemoova-source/siraj-reading",
       "tag_prefix": "sarrab-android-v",
       "links": {
