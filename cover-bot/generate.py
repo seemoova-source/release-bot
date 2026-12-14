@@ -19,6 +19,7 @@ import random
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -162,6 +163,19 @@ def fetch_ai_background(prompt: str, seed: int) -> Image.Image | None:
             img = Image.open(io.BytesIO(raw))
             img.load()
             return strip_logo(img.convert("RGB"))
+        except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", "replace")[:160].replace("\n", " ")
+            except Exception:  # noqa: BLE001
+                pass
+            wait = min(_retry_after(e) or 6.0 * (attempt + 1), 60.0)
+            print(f"[image] محاولة {attempt + 1} فشلت (HTTP {e.code}) {detail} — هستنى {wait:.0f}ث",
+                  file=sys.stderr)
+            if e.code == 400 and attempt == 0:
+                prompt = prompt[:260]  # جرّب وصف أقصر
+                continue
+            time.sleep(wait)
         except Exception as e:  # noqa: BLE001
             wait = min(_retry_after(e) or 6.0 * (attempt + 1), 60.0)
             print(f"[image] محاولة {attempt + 1} فشلت ({e}) — هستنى {wait:.0f}ث", file=sys.stderr)
