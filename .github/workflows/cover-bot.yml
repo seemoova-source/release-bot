@@ -1,11 +1,9 @@
 name: cover-bot
 
-# بوت أغلفة المكتبة: يقرا طلبات @HamdiAppsbot كل ٥ دقايق،
+# بوت أغلفة المكتبة: تشغيل يدوي من Actions فقط.
 # يرد على صاحب الطلب، يبني الغلاف (مجاني بالكامل)، ويبعتهوله.
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       simulate:
