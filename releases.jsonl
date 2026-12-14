@@ -89,3 +89,13 @@
 {"ts":"2026-12-14T15:54:09.014Z","app":"rawi-game","name":"حرب الروايات","version":"1.2.0","seeded":true}
 {"ts":"2026-12-14T16:23:43.219Z","app":"rawi-game","name":"حرب الروايات","version":"1.2.0","title":"بطل خاص لكل رواية","chat":"-1005969620124","message_id":5,"links":[],"files":["Harb-Al-Riwayat-1.2.0-android.apk"]}
 {"ts":"2026-12-14T16:24:45.479Z","app":"rawi-game","name":"حرب الروايات","version":"1.2.0","title":"بطل خاص لكل رواية","chat":"-1005969620124","message_id":10,"links":[],"files":["Harb-Al-Riwayat-1.2.0-android.apk"]}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.72","chat":"-1005969620124","message_id":17,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.73","chat":"-1005969620124","message_id":18,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.74","chat":"-1005969620124","message_id":19,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.75","chat":"-1005969620124","message_id":20,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.76","chat":"-1005969620124","message_id":21,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.77","chat":"-1005969620124","message_id":22,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.78","chat":"-1005969620124","message_id":23,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:50:53.000Z","app":"sarab","name":"سَراب","version":"1.7.79","chat":"-1005969620124","message_id":24,"auto":true,"platform":"windows","verified_live":true}
+{"ts":"2026-12-14T18:51:02.000Z","app":"prompt-library","name":"مكتبة البرومبتات","version":"2026-12-14-icon-v16","chat":"-1005969620124","message_id":25,"auto":true,"verified_live":true}
+{"ts":"2026-12-14T18:51:02.000Z","app":"rawi-game-2d","name":"حرب الروايات 2D","version":"web-2026-12-14","chat":"-1005969620124","message_id":26,"auto":true,"verified_live":true}

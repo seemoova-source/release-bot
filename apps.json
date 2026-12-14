@@ -91,7 +91,7 @@
         "android",
         "windows"
       ],
-      "version": "1.7.71",
+      "version": "1.7.79",
       "repo": "seemoova-source/siraj-reading",
       "tag_prefix": "sarrab-v",
       "links": {
@@ -283,6 +283,21 @@
       },
       "group": "web",
       "blurb": "صفحة واحدة بتجمع كل البرامج والنسخ، تفتح أي حاجة منها من المتصفح على طول."
+    },
+    {
+      "id": "rawi-game-2d",
+      "name_ar": "حرب الروايات 2D",
+      "kind": "web",
+      "platforms": [
+        "web"
+      ],
+      "version": "web-2026-12-14",
+      "repo": "seemoova-source/siraj-war-2d",
+      "tag_prefix": "",
+      "links": {
+        "web": "https://seemoova-source.github.io/siraj-war-2d/"
+      },
+      "blurb": "مغامرة مرسومة في المتصفح، فيها حركة وقفز وضرب وعدو بيتحرك ويستجيب للضربات."
     }
   ]
 }
