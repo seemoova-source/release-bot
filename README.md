@@ -39,6 +39,27 @@ node publish.mjs --app sarab --version 1.7.72 --notes /tmp/notes.txt \
 لينك مخصوص بدل الافتراضي: `--link "أندرويد=https://…" --link "ويندوز=https://…"`.
 نسخة في الخاص لصاحب المكتبة: `--dm <chat_id>`.
 
+## أول مرة على جهاز جديد (أي agent جديد)
+
+```bash
+mkdir -p /workspace/release-bot && cd /workspace/release-bot
+for f in apps.json publish.mjs sync.mjs registry-post.mjs send-raw.mjs resolve.mjs releases.jsonl; do
+  curl -sSLO "https://raw.githubusercontent.com/seemoova-source/release-bot/main/$f"
+done
+```
+
+بعدها هات التوكن:
+```bash
+tools vault write-file --name "Telegram bot - Hamdy apps channel" --key password --return-channel app_chat
+```
+
+## اكتشاف القناة
+
+```bash
+node resolve.mjs --token-file <token>     # بيطلع chat_id القناة والخاص
+```
+لو القناة عامة بيوزر، ينفع تحط `@username` مباشرة في `--chat` أو في `apps.json`.
+
 ## قاعدة كتابة «الجديد»
 
 - عربي بسيط، من غير أي كلمة تقنية (مش "refactor" ولا "fix overflow").
