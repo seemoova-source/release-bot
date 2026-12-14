@@ -3,7 +3,8 @@
     "title": "Hamdi Apps",
     "username": "@hamdiapps",
     "chat_id": "-1005969620124",
-    "dm_chat_id": ""
+    "dm_chat_id": "",
+    "pinned_message_id": 13
   },
   "apps": [
     {
@@ -21,7 +22,9 @@
       "links": {
         "web": "https://seemoova-source.github.io/siraj-web/reading/",
         "releases": "https://github.com/seemoova-source/siraj-reading/releases"
-      }
+      },
+      "group": "core",
+      "blurb": "مكتبتك كلها في تطبيق واحد: إحدى عشرة رواية بحروفها وأغلفتها، وعلامة بتفضل فاكرالك آخر فصل قريته."
     },
     {
       "id": "siraj-3d",
@@ -38,7 +41,9 @@
       "links": {
         "web": "https://seemoova-source.github.io/siraj-web/circuit/",
         "releases": "https://github.com/seemoova-source/siraj-3d/releases"
-      }
+      },
+      "group": "core",
+      "blurb": "تمشي جوه عالم ذهبي، كل رواية واقفة على عمود نور، تفتحها وتقراها والهدهد ميمون معاك."
     },
     {
       "id": "siraj-village",
@@ -55,7 +60,9 @@
       "links": {
         "web": "https://seemoova-source.github.io/siraj-web/village/",
         "releases": "https://github.com/seemoova-source/siraj-village/releases"
-      }
+      },
+      "group": "core",
+      "blurb": "قرية قديمة بحجر وشجر ونافورة، كل رواية ليها باب هناك، تفتحه وتغوص في عالمها."
     },
     {
       "id": "museum",
@@ -72,7 +79,9 @@
       "links": {
         "web": "https://seemoova-source.github.io/siraj-web/museum/",
         "releases": "https://github.com/seemoova-source/siraj-web/releases"
-      }
+      },
+      "group": "core",
+      "blurb": "متحف بتتمشى فيه جوه الشاشة وتشوف شخصيات رواياتك واقفة قدامك كأنها عايشة."
     },
     {
       "id": "sarab",
@@ -87,7 +96,9 @@
       "tag_prefix": "sarrab-v",
       "links": {
         "releases": "https://github.com/seemoova-source/siraj-reading/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "الروايات والمصحف على شكل هوليجرام على شاشتك، بصوت قارئ تختاره وشريط صغير بيقولك الوقت."
     },
     {
       "id": "sarab-ai",
@@ -101,7 +112,9 @@
       "tag_prefix": "sarab-ai-v",
       "links": {
         "releases": "https://github.com/seemoova-source/siraj-reading/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "مساعد صوتي على الويندوز بيكلمك عربي، تقوله «يا سَراب» يرد عليك وينفّذ اللي عايزه."
     },
     {
       "id": "sarab-voice",
@@ -115,7 +128,9 @@
       "tag_prefix": "",
       "links": {
         "releases": "https://github.com/seemoova-source/sarab-voice/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "يحوّل أي كلام مكتوب لصوت عربي طبيعي على جهازك، من غير ما تدفع ولا تحتاج نت."
     },
     {
       "id": "diwan-rawi",
@@ -131,7 +146,9 @@
       "links": {
         "web": "https://seemoova-source.github.io/diwan-rawi/studio/",
         "releases": "https://github.com/seemoova-source/diwan-rawi/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "بتقول له حكايتك قبل ما تنام، يحوّلها فصل رواية بجملة حلوة، وفيه استوديو كامل للكتابة."
     },
     {
       "id": "rawnaq",
@@ -146,7 +163,9 @@
       "tag_prefix": "v",
       "links": {
         "releases": "https://github.com/seemoova-source/rawnaq/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "بيسجّل اللي بيتقال ويحوّله نص، ويترجمه على طول، ودفتر صوتي كلامك فيه مبيضيعش."
     },
     {
       "id": "rawnaq-bridge",
@@ -160,7 +179,9 @@
       "tag_prefix": "bridge-v",
       "links": {
         "releases": "https://github.com/seemoova-source/rawnaq-bridge/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "قطعة صغيرة على الويندوز بتخلي روّنق يسمعك وينطق صح على اللابتوب بتاعك."
     },
     {
       "id": "rawnaq-anime",
@@ -177,7 +198,9 @@
       "links": {
         "web": "https://seemoova-source.github.io/rawnaq-anime/",
         "releases": "https://github.com/seemoova-source/rawnaq-anime/releases"
-      }
+      },
+      "group": "apps",
+      "blurb": "مشغّل أنمي على التليفون والكمبيوتر، بيفتح المصادر الرسمية ويرتّبلك اللي بتتابعه."
     },
     {
       "id": "rawi-game",
@@ -192,7 +215,9 @@
       "tag_prefix": "harb-al-riwayat-v",
       "links": {
         "releases": "https://github.com/seemoova-source/rawi-game/releases"
-      }
+      },
+      "group": "web",
+      "blurb": "لعبة بتختار بطل من رواياتك ويدخل مواجهات، وكل رواية ليها بطلها بشكله."
     },
     {
       "id": "rawi-studio",
@@ -206,7 +231,9 @@
       "tag_prefix": "",
       "links": {
         "web": "https://seemoova-source.github.io/rawi-studio/"
-      }
+      },
+      "group": "web",
+      "blurb": "مصنع محتوى في المتصفح: صور وأغلفة ونصوص لرواياتك، كله على بعضه في مكان واحد."
     },
     {
       "id": "seven-chapters",
@@ -220,7 +247,9 @@
       "tag_prefix": "",
       "links": {
         "web": "https://seemoova-source.github.io/seven-chapters/"
-      }
+      },
+      "group": "web",
+      "blurb": "موقع بيقدّم رواية جديدة كل مرة في سبع فصول بس، بنهاية مكتملة ودرس يخلص معاها."
     },
     {
       "id": "prompt-library",
@@ -235,7 +264,9 @@
       "tag_prefix": "",
       "links": {
         "web": "https://seemoova-source.github.io/hamdy-prompt-library/"
-      }
+      },
+      "group": "web",
+      "blurb": "كل البرومبتات اللي بنستخدمها في أغلفة الروايات والشخصيات والمشاهد، جاهزة تتنسخ بضغطة."
     },
     {
       "id": "siraj-web",
@@ -249,7 +280,9 @@
       "tag_prefix": "",
       "links": {
         "web": "https://seemoova-source.github.io/siraj-web/"
-      }
+      },
+      "group": "web",
+      "blurb": "صفحة واحدة بتجمع كل البرامج والنسخ، تفتح أي حاجة منها من المتصفح على طول."
     }
   ]
 }
