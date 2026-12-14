@@ -113,3 +113,6 @@
 {"ts": "2026-12-14T19:05:08.959Z", "app": "sarab", "name": "سَراب", "version": "1.7.84", "chat": "-1005969620124", "message_id": 32, "auto": true}
 {"ts": "2026-12-14T19:05:09.526Z", "app": "sarab-android", "name": "سَراب أندرويد", "version": "1.7.84", "chat": "-1005969620124", "message_id": 33, "auto": true}
 {"ts": "2026-12-14T19:18:21.000Z", "app": "rawi-game-2d", "name": "حرب الروايات 2D", "version": "web:0fac3f2a70ff2471dd25d5cc8e7aa67635b7ba0b", "chat": "-1005969620124", "message_id": 34, "auto": true, "web": true, "verified_live": true}
+{"ts":"2026-12-14T19:36:53.716Z","app":"sarab","name":"سَراب","version":"1.7.85","chat":"-1005969620124","message_id":37,"auto":true}
+{"ts":"2026-12-14T19:36:54.278Z","app":"sarab-android","name":"سَراب أندرويد","version":"1.7.85","chat":"-1005969620124","message_id":38,"auto":true}
+{"ts":"2026-12-14T19:36:54.566Z","app":"rawi-game-2d","name":"حرب الروايات 2D","version":"web:4f228bcb99a38e34fb76730ec8ff748aa0d578e3","chat":"-1005969620124","message_id":39,"auto":true,"web":true}
