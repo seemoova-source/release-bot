@@ -1,0 +1,208 @@
+{
+  "channel": {
+    "title": "تحديثات برامج حمدي خالد",
+    "username": "",
+    "chat_id": "",
+    "dm_chat_id": ""
+  },
+  "apps": [
+    {
+      "id": "siraj-reading",
+      "name_ar": "مكتبة السراج",
+      "kind": "app",
+      "platforms": ["android", "windows", "web"],
+      "version": "v3.8.0",
+      "repo": "seemoova-source/siraj-reading",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/siraj-web/reading/",
+        "releases": "https://github.com/seemoova-source/siraj-reading/releases"
+      }
+    },
+    {
+      "id": "siraj-3d",
+      "name_ar": "مكتبة السراج 3D — العالم الذهبي",
+      "kind": "app",
+      "platforms": ["android", "windows", "web"],
+      "version": "v5.7.0",
+      "repo": "seemoova-source/siraj-3d",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/siraj-web/circuit/",
+        "releases": "https://github.com/seemoova-source/siraj-3d/releases"
+      }
+    },
+    {
+      "id": "siraj-village",
+      "name_ar": "مكتبة القرية 3D",
+      "kind": "app",
+      "platforms": ["android", "windows", "web"],
+      "version": "v2.5.0",
+      "repo": "seemoova-source/siraj-village",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/siraj-web/village/",
+        "releases": "https://github.com/seemoova-source/siraj-village/releases"
+      }
+    },
+    {
+      "id": "museum",
+      "name_ar": "المتحف",
+      "kind": "app",
+      "platforms": ["android", "windows", "web"],
+      "version": "v1.4.3",
+      "repo": "seemoova-source/siraj-web",
+      "tag_prefix": "museum-v",
+      "links": {
+        "web": "https://seemoova-source.github.io/siraj-web/museum/",
+        "releases": "https://github.com/seemoova-source/siraj-web/releases"
+      }
+    },
+    {
+      "id": "sarab",
+      "name_ar": "سَراب",
+      "kind": "app",
+      "platforms": ["android", "windows"],
+      "version": "1.7.71",
+      "repo": "seemoova-source/siraj-reading",
+      "tag_prefix": "sarrab-v",
+      "links": {
+        "releases": "https://github.com/seemoova-source/siraj-reading/releases"
+      }
+    },
+    {
+      "id": "sarab-ai",
+      "name_ar": "سَراب AI",
+      "kind": "app",
+      "platforms": ["windows"],
+      "version": "v1",
+      "repo": "seemoova-source/siraj-reading",
+      "tag_prefix": "sarab-ai-v",
+      "links": {
+        "releases": "https://github.com/seemoova-source/siraj-reading/releases"
+      }
+    },
+    {
+      "id": "sarab-voice",
+      "name_ar": "سَراب الصوت",
+      "kind": "app",
+      "platforms": ["windows"],
+      "version": "latest",
+      "repo": "seemoova-source/sarab-voice",
+      "tag_prefix": "",
+      "links": {
+        "releases": "https://github.com/seemoova-source/sarab-voice/releases"
+      }
+    },
+    {
+      "id": "diwan-rawi",
+      "name_ar": "ديوان الروائي",
+      "kind": "app",
+      "platforms": ["android", "web"],
+      "version": "v1.1",
+      "repo": "seemoova-source/diwan-rawi",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/diwan-rawi/studio/",
+        "releases": "https://github.com/seemoova-source/diwan-rawi/releases"
+      }
+    },
+    {
+      "id": "rawnaq",
+      "name_ar": "روّنق",
+      "kind": "app",
+      "platforms": ["android", "windows"],
+      "version": "1.0.2",
+      "repo": "seemoova-source/rawnaq",
+      "tag_prefix": "v",
+      "links": {
+        "releases": "https://github.com/seemoova-source/rawnaq/releases"
+      }
+    },
+    {
+      "id": "rawnaq-bridge",
+      "name_ar": "جسر روّنق",
+      "kind": "app",
+      "platforms": ["windows"],
+      "version": "v2",
+      "repo": "seemoova-source/rawnaq-bridge",
+      "tag_prefix": "bridge-v",
+      "links": {
+        "releases": "https://github.com/seemoova-source/rawnaq-bridge/releases"
+      }
+    },
+    {
+      "id": "rawnaq-anime",
+      "name_ar": "رونق الأنمي",
+      "kind": "app",
+      "platforms": ["android", "windows", "web"],
+      "version": "v1.5.1",
+      "repo": "seemoova-source/rawnaq-anime",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/rawnaq-anime/",
+        "releases": "https://github.com/seemoova-source/rawnaq-anime/releases"
+      }
+    },
+    {
+      "id": "rawi-game",
+      "name_ar": "حرب الروايات",
+      "kind": "app",
+      "platforms": ["android", "windows"],
+      "version": "1.2.0",
+      "repo": "seemoova-source/rawi-game",
+      "tag_prefix": "harb-al-riwayat-v",
+      "links": {
+        "releases": "https://github.com/seemoova-source/rawi-game/releases"
+      }
+    },
+    {
+      "id": "rawi-studio",
+      "name_ar": "استوديو الروائي",
+      "kind": "web",
+      "platforms": ["web"],
+      "version": "",
+      "repo": "seemoova-source/rawi-studio",
+      "tag_prefix": "",
+      "links": {
+        "web": "https://seemoova-source.github.io/rawi-studio/"
+      }
+    },
+    {
+      "id": "seven-chapters",
+      "name_ar": "رواية الـ٧ فصول",
+      "kind": "web",
+      "platforms": ["web"],
+      "version": "",
+      "repo": "seemoova-source/seven-chapters",
+      "tag_prefix": "",
+      "links": {
+        "web": "https://seemoova-source.github.io/seven-chapters/"
+      }
+    },
+    {
+      "id": "prompt-library",
+      "name_ar": "مكتبة البرومبتات",
+      "kind": "web",
+      "platforms": ["web", "pwa"],
+      "version": "",
+      "repo": "seemoova-source/hamdy-prompt-library",
+      "tag_prefix": "",
+      "links": {
+        "web": "https://seemoova-source.github.io/hamdy-prompt-library/"
+      }
+    },
+    {
+      "id": "siraj-web",
+      "name_ar": "موقع المكتبة (الواجهة)",
+      "kind": "web",
+      "platforms": ["web"],
+      "version": "",
+      "repo": "seemoova-source/siraj-web",
+      "tag_prefix": "",
+      "links": {
+        "web": "https://seemoova-source.github.io/siraj-web/"
+      }
+    }
+  ]
+}
