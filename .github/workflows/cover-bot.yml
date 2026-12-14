@@ -45,7 +45,7 @@ jobs:
         if: inputs.simulate != ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run --out-dir covers --queue /tmp/sim-queue.json --state /tmp/sim-state.json
+        run: python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run --out-dir /tmp/covers-dry --log /tmp/sim-log.jsonl --queue /tmp/sim-queue.json --state /tmp/sim-state.json
 
       - name: حفظ الحالة والسجل والأغلفة
         run: |
