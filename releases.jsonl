@@ -101,3 +101,4 @@
 {"ts": "2026-12-14T18:51:02.000Z", "app": "rawi-game-2d", "name": "حرب الروايات 2D", "version": "web-2026-12-14", "chat": "-1005969620124", "message_id": 26, "auto": true, "verified_live": true}
 {"ts": "2026-12-14T18:53:38Z", "app": "sarab", "name": "سَراب", "version": "1.7.80", "chat": "-1005969620124", "message_id": 27, "auto": true, "platform": "windows", "verified_live": true}
 {"ts": "2026-12-14T18:53:38Z", "app": "sarab", "name": "سَراب", "version": "1.7.81", "chat": "-1005969620124", "message_id": 28, "auto": true, "platform": "windows", "verified_live": true}
+{"ts": "2026-12-14T18:58:59.000Z", "app": "sarab-android", "name": "سَراب", "version": "1.7.83", "chat": "-1005969620124", "message_id": 30, "auto": true, "platform": "android", "verified_live": true, "asset_size": 75170775}

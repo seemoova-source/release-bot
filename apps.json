@@ -91,7 +91,7 @@
         "android",
         "windows"
       ],
-      "version": "1.7.81",
+      "version": "1.7.83",
       "repo": "seemoova-source/siraj-reading",
       "tag_prefix": "sarrab-v",
       "links": {
@@ -298,6 +298,22 @@
         "web": "https://seemoova-source.github.io/siraj-war-2d/"
       },
       "blurb": "مغامرة مرسومة في المتصفح، فيها حركة وقفز وضرب وعدو بيتحرك ويستجيب للضربات."
+    },
+    {
+      "id": "sarab-android",
+      "name_ar": "سَراب أندرويد",
+      "kind": "app",
+      "platforms": [
+        "android"
+      ],
+      "version": "1.7.83",
+      "repo": "seemoova-source/siraj-reading",
+      "tag_prefix": "sarrab-android-v",
+      "links": {
+        "releases": "https://github.com/seemoova-source/siraj-reading/releases"
+      },
+      "group": "apps",
+      "blurb": "نسخة أندرويد محدثة مع إضافات القرآن."
     }
   ]
 }
