@@ -7,6 +7,7 @@
   ٣) يبني الغلاف (generate.py): خلفية من مولّد مجاني، ولو مش متاح يبنيها بنفسه،
      وبعدين يركّب العنوان العربي واسم الكاتب والإطار.
   ٤) يبعت الصورة لنفس الشات، ويكتب سطر في cover-requests.jsonl.
+  ٥) أي طلب يفشل يدخل queue.json ويتعاد في الدورة اللي بعدها (٣ محاولات).
 
 أمثلة:
   python3 bot.py --once --token-file /path/to/token
@@ -31,8 +32,11 @@ sys.path.insert(0, HERE)
 import generate as cover  # noqa: E402
 
 API = "https://api.telegram.org/bot{token}/{method}"
-MAX_PER_RUN = 3          # كام طلب نعالجه في المرة الواحدة
-IMAGE_GAP_SECONDS = 50   # المولّد المجاني بيسمح بصورة كل 45 ثانية على الأقل
+MAX_PER_RUN = 3          # كام طلب جديد نعالجه في المرة الواحدة
+MAX_ATTEMPTS = 3         # محاولات الطلب الواحد قبل ما نعتذر لصاحبه
+IMAGE_GAP_SECONDS = 50   # المولّد المجاني بيسمح بصورة كل ٤٥ ثانية على الأقل
+
+PAGE = "seemoova-source.github.io/hamdy-prompt-library"
 
 
 # ------------------------------------------------------------------ تيليجرام
@@ -49,6 +53,8 @@ def tg_call(token: str, method: str, payload: dict | None = None, timeout: int =
             return json.loads(body)
         except Exception:  # noqa: BLE001
             return {"ok": False, "description": f"HTTP {e.code}: {body[:300]}"}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "description": f"{type(e).__name__}: {e}"}
 
 
 def tg_send_photo(token: str, chat_id, photo_path: str, caption: str, timeout: int = 180) -> dict:
@@ -89,15 +95,27 @@ def tg_send_photo(token: str, chat_id, photo_path: str, caption: str, timeout: i
             return json.loads(raw)
         except Exception:  # noqa: BLE001
             return {"ok": False, "description": f"HTTP {e.code}: {raw[:300]}"}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "description": f"{type(e).__name__}: {e}"}
 
 
 # --------------------------------------------------------------------- أدوات
+def now_iso() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
 def load_json(path: str, default):
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
     except Exception:  # noqa: BLE001
         return default
+
+
+def save_json(path: str, obj):
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False, indent=1)
 
 
 def append_jsonl(path: str, row: dict):
@@ -136,9 +154,7 @@ def parse_request(text: str) -> dict | None:
         obj = json.loads(body[start : end + 1])
     except Exception:  # noqa: BLE001
         return None
-    if not isinstance(obj, dict):
-        return None
-    return obj
+    return obj if isinstance(obj, dict) else None
 
 
 def slug(text: str, limit: int = 24) -> str:
@@ -148,103 +164,88 @@ def slug(text: str, limit: int = 24) -> str:
     return (keep[:limit] or "novel")
 
 
-def clean(text: str, limit: int) -> str:
+def clean(text, limit: int) -> str:
     return " ".join(str(text or "").split())[:limit]
 
 
 # -------------------------------------------------------------------- المعالجة
-def handle_request(token, update, state, log_path, out_dir, dry_run, last_image_at):
-    msg = update.get("message") or {}
-    chat = msg.get("chat") or {}
-    chat_id = chat.get("id")
-    user = msg.get("from") or {}
-    name = clean(user.get("first_name") or user.get("username") or chat.get("first_name") or "صاحب الرواية", 40)
-    req = parse_request(msg.get("text") or "")
+def build_and_send(item: dict, token: str, out_dir: str, dry_run: bool) -> tuple[str, str]:
+    """يبني الغلاف (لو لسه مش موجود) ويبعته. بيرجع (الحالة، رسالة الخطأ)."""
+    req = item["req"]
+    title = item["title"]
+    chat_id = item["chat_id"]
 
-    title = clean((req or {}).get("title"), 120)
-    author = clean((req or {}).get("author"), 80)
-    prompt = (req or {}).get("prompt") or ""
-
-    if not req or not title or not (prompt.strip() or (req.get("description") or "").strip()):
-        text = (
-            "وصلت رسالتك، بس الطلب ناقص (مفيش اسم رواية أو وصف).\n"
-            "ارجع للصفحة وابعت الطلب تاني من زرار الإرسال، وهيتبعت جاهز:\n"
-            "seemoova-source.github.io/hamdy-prompt-library"
-        )
-        if not dry_run and token:
-            tg_call(token, "sendMessage", {"chat_id": chat_id, "text": text,
-                                           "disable_web_page_preview": True})
-        append_jsonl(log_path, {
-            "ts": now_iso(), "update_id": update.get("update_id"), "chat_id": chat_id,
-            "user": name, "title": title, "status": "incomplete",
-        })
-        return "incomplete"
-
-    seen = {(r.get("chat_id"), r.get("title"), r.get("date")) for r in read_log(log_path)}
-    if (chat_id, title, (req or {}).get("date")) in seen:
-        return "duplicate"
-
-    # ١) رد فوري
-    ack = (
-        f"طلبك وصل يا {name} — الغلاف جاي.\n"
-        f"«{title}» هتوصلك هنا في نفس الشات، استنى شوية."
-    )
-    if not dry_run and token:
-        tg_call(token, "sendMessage", {"chat_id": chat_id, "text": ack,
-                                       "disable_web_page_preview": True})
-
-    # ٢) الغلاف
-    if last_image_at and time.time() - last_image_at < IMAGE_GAP_SECONDS:
-        time.sleep(IMAGE_GAP_SECONDS - (time.time() - last_image_at))
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    out_path = os.path.join(out_dir, f"{slug(title)}-{chat_id}-{stamp}.jpg")
-    row = {
-        "ts": now_iso(), "update_id": update.get("update_id"), "chat_id": chat_id,
-        "user": name, "title": title, "author": author,
-        "date": req.get("date"), "image": out_path, "status": "generating",
-    }
-    try:
+    if not item.get("image") or not os.path.exists(item["image"]):
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        out_path = os.path.join(out_dir, f"{slug(title)}-{chat_id}-{stamp}.jpg")
         info = cover.make_cover(req, out_path)
-        row["how"] = info["how"]
-    except Exception as e:  # noqa: BLE001
-        row["status"] = "generation_failed"
-        row["error"] = str(e)[:300]
-        append_jsonl(log_path, row)
-        if not dry_run and token:
-            tg_call(token, "sendMessage", {
-                "chat_id": chat_id,
-                "text": f"حصلت مشكلة وأنا بعمل غلاف «{title}». جربت تاني وهبعتلك أول ما يخلص.",
-            })
-        return "generation_failed"
+        item["image"] = out_path
+        item["how"] = info["how"]
 
-    # ٣) إرسال الصورة
     caption = (
         f"«{title}» — ده غلافها.\n"
         "لو عايز تعديل (لون، خط، أو شكل تاني) ابعتلي هنا وهعمله."
     )
     if dry_run or not token:
-        row["status"] = "ready_dry_run"
-        append_jsonl(log_path, row)
-        return "ready_dry_run"
+        return "ready_dry_run", ""
 
-    res = tg_send_photo(token, chat_id, out_path, caption)
+    res = tg_send_photo(token, chat_id, item["image"], caption)
     if res.get("ok"):
-        row["status"] = "sent"
-        row["message_id"] = (res.get("result") or {}).get("message_id")
-    else:
-        row["status"] = "send_failed"
-        row["error"] = str(res.get("description"))[:300]
-        # لو الصورة اترفضت، منسيبش صاحب الطلب من غير رد
-        tg_call(token, "sendMessage", {
-            "chat_id": chat_id,
-            "text": f"غلاف «{title}» جاهز عندنا بس الصورة مش راضية تتبعت. هبعتلك تاني حالًا.",
-        })
-    append_jsonl(log_path, row)
-    return row["status"]
+        item["message_id"] = (res.get("result") or {}).get("message_id")
+        return "sent", ""
+    return "send_failed", str(res.get("description"))[:300]
 
 
-def now_iso() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+def process_item(item: dict, token: str, out_dir: str, dry_run: bool,
+                 last_image_at: float) -> tuple[str, float, str]:
+    if not item.get("image") and last_image_at and time.time() - last_image_at < IMAGE_GAP_SECONDS:
+        time.sleep(IMAGE_GAP_SECONDS - (time.time() - last_image_at))
+    generated = False
+    try:
+        status, err = build_and_send(item, token, out_dir, dry_run)
+    except Exception as e:  # noqa: BLE001
+        status, err = "generation_failed", f"{type(e).__name__}: {e}"[:300]
+    if item.get("image"):
+        generated = True
+    item["attempts"] = int(item.get("attempts", 0)) + 1
+    return status, (time.time() if generated else last_image_at), err
+
+
+def log_row(item: dict, status: str, err: str = "") -> dict:
+    row = {
+        "ts": now_iso(),
+        "update_id": item.get("update_id"),
+        "chat_id": item.get("chat_id"),
+        "user": item.get("user"),
+        "title": item.get("title"),
+        "author": item.get("author"),
+        "date": (item.get("req") or {}).get("date"),
+        "image": item.get("image"),
+        "how": item.get("how"),
+        "status": status,
+        "attempts": item.get("attempts"),
+    }
+    if err:
+        row["error"] = err
+    if item.get("message_id"):
+        row["message_id"] = item["message_id"]
+    return row
+
+
+def ack(token: str, chat_id, name: str, title: str, dry_run: bool):
+    text = (
+        f"طلبك وصل يا {name} — الغلاف جاي.\n"
+        f"«{title}» هتوصلك هنا في نفس الشات، استنى شوية."
+    )
+    if not dry_run and token:
+        tg_call(token, "sendMessage", {"chat_id": chat_id, "text": text,
+                                       "disable_web_page_preview": True})
+
+
+def tell(token: str, chat_id, text: str, dry_run: bool):
+    if not dry_run and token:
+        tg_call(token, "sendMessage", {"chat_id": chat_id, "text": text,
+                                       "disable_web_page_preview": True})
 
 
 # ----------------------------------------------------------------------- تشغيل
@@ -253,6 +254,7 @@ def main():
     ap.add_argument("--token-file", default=os.environ.get("TELEGRAM_BOT_TOKEN_FILE"))
     ap.add_argument("--state", default=os.path.join(HERE, "state.json"))
     ap.add_argument("--log", default=os.path.join(HERE, "cover-requests.jsonl"))
+    ap.add_argument("--queue", default=os.path.join(HERE, "queue.json"))
     ap.add_argument("--out-dir", default=os.path.join(os.path.dirname(HERE), "covers"))
     ap.add_argument("--once", action="store_true", help="دورة واحدة وبس (الافتراضي)")
     ap.add_argument("--dry-run", action="store_true", help="من غير أي إرسال على تيليجرام")
@@ -268,7 +270,28 @@ def main():
 
     os.makedirs(args.out_dir, exist_ok=True)
     state = load_json(args.state, {"offset": 0})
+    queue = load_json(args.queue, [])
+    last_image_at = 0.0
+    summary = {"retried": 0, "new": 0, "sent": 0, "queued": 0, "dropped": 0}
 
+    # ١) اللي فشل قبل كده
+    still = []
+    for item in queue:
+        status, last_image_at, err = process_item(item, token, args.out_dir, args.dry_run, last_image_at)
+        append_jsonl(args.log, log_row(item, status, err))
+        summary["retried"] += 1
+        if status in ("sent", "ready_dry_run"):
+            summary["sent"] += 1
+        elif item["attempts"] >= MAX_ATTEMPTS:
+            summary["dropped"] += 1
+            tell(token, item["chat_id"],
+                 f"معلش يا {item['user']}، غلاف «{item['title']}» مش راضي يتعمل عندي.\n"
+                 f"ابعت الطلب تاني من الصفحة وهجيبه على وش تاني: {PAGE}", args.dry_run)
+        else:
+            still.append(item)
+    queue = still
+
+    # ٢) الجديد
     if args.simulate:
         updates = load_json(args.simulate, [])
         if isinstance(updates, dict):
@@ -280,32 +303,70 @@ def main():
         })
         if not res.get("ok"):
             print(f"getUpdates فشل: {res.get('description')}", file=sys.stderr)
+            save_json(args.queue, queue)
             return 1
         updates = res.get("result") or []
 
-    done = 0
-    last_image_at = 0.0
+    seen = {
+        (r.get("chat_id"), r.get("title"), r.get("date"))
+        for r in read_log(args.log)
+        if r.get("status") in ("sent", "ready_dry_run")
+    }
     for upd in updates:
         text = ((upd.get("message") or {}).get("text") or "")
         if not text.strip().startswith("NEWNOVEL"):
             state["offset"] = max(state.get("offset", 0), (upd.get("update_id") or 0) + 1)
             continue
-        if done >= MAX_PER_RUN:
+        if summary["new"] >= MAX_PER_RUN:
             print(f"في طلبات أكتر من {MAX_PER_RUN} — الباقي في الدورة الجاية", file=sys.stderr)
             break
-        status = handle_request(token, upd, state, args.log, args.out_dir,
-                                args.dry_run, last_image_at)
-        if status in ("sent", "ready_dry_run", "send_failed", "generation_failed", "incomplete"):
-            last_image_at = time.time()
-        print(f"update {upd.get('update_id')}: {status}", file=sys.stderr)
-        done += 1
         state["offset"] = max(state.get("offset", 0), (upd.get("update_id") or 0) + 1)
+        summary["new"] += 1
+
+        msg = upd.get("message") or {}
+        chat = msg.get("chat") or {}
+        user = msg.get("from") or {}
+        chat_id = chat.get("id")
+        name = clean(user.get("first_name") or user.get("username")
+                     or chat.get("first_name") or "صاحب الرواية", 40)
+        req = parse_request(text) or {}
+        title = clean(req.get("title"), 120)
+        author = clean(req.get("author"), 80)
+        prompt = str(req.get("prompt") or "").strip()
+        desc = str(req.get("description") or "").strip()
+
+        if not req or not title or not (prompt or desc):
+            tell(token, chat_id,
+                 "وصلت رسالتك، بس الطلب ناقص (مفيش اسم رواية أو وصف).\n"
+                 f"ارجع للصفحة وابعت الطلب تاني من زرار الإرسال: {PAGE}", args.dry_run)
+            append_jsonl(args.log, {
+                "ts": now_iso(), "update_id": upd.get("update_id"), "chat_id": chat_id,
+                "user": name, "title": title, "status": "incomplete",
+            })
+            continue
+
+        if (chat_id, title, req.get("date")) in seen:
+            print(f"الطلب ده اتعمل قبل كده ({title}) — مش هيتكرر", file=sys.stderr)
+            continue
+
+        item = {
+            "update_id": upd.get("update_id"), "chat_id": chat_id, "user": name,
+            "title": title, "author": author, "req": req, "attempts": 0,
+        }
+        ack(token, chat_id, name, title, args.dry_run)
+        status, last_image_at, err = process_item(item, token, args.out_dir, args.dry_run, last_image_at)
+        append_jsonl(args.log, log_row(item, status, err))
+        if status in ("sent", "ready_dry_run"):
+            summary["sent"] += 1
+        else:
+            queue.append(item)
+            summary["queued"] += 1
 
     if not args.simulate:
-        with open(args.state, "w", encoding="utf-8") as fh:
-            json.dump(state, fh, ensure_ascii=False, indent=1)
-    print(json.dumps({"updates": len(updates), "handled": done, "offset": state.get("offset")},
-                     ensure_ascii=False))
+        save_json(args.state, state)
+    save_json(args.queue, queue)
+    print(json.dumps({**summary, "updates": len(updates), "offset": state.get("offset"),
+                      "queue": len(queue)}, ensure_ascii=False))
     return 0
 
 
