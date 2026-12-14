@@ -64,7 +64,7 @@ async function send(token, chat, text) {
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: false }),
+    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
   });
   const d = await res.json();
   if (!d.ok) throw new Error(d.description || res.status);
@@ -107,7 +107,7 @@ async function main() {
     lines.push('━━━━━━━━━━━━━━');
     lines.push(`<b>التحميل:</b> ${f.release.html_url}`);
     lines.push('من إنشاء حمدي خالد · تحديثات كل البرامج');
-    const text = lines.join('\n');
+    const text = lines.map((l) => '\u200F' + l).join('\n');
 
     if (o.seed) {
       fs.appendFileSync(LOG, JSON.stringify({ ts: new Date().toISOString(), app: f.app.id, name: f.app.name_ar, version: f.version, seeded: true }) + '\n');
