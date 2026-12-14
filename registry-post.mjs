@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const reg = JSON.parse(fs.readFileSync(path.join(HERE, 'apps.json'), 'utf8'));
-const LABEL = { android: 'أندرويد', windows: 'ويندوز', web: 'ويب', pwa: 'ويب + تتثبت' };
+const LABEL = { android: 'أندرويد', windows: 'ويندوز', web: 'ويب', pwa: 'تتثبت على التليفون' };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const out = [];
 out.push('📚 <b>كل برامج وصفحات حمدي خالد</b>');
@@ -24,4 +24,4 @@ for (const a of reg.apps) {
   out.push('');
 }
 out.push('من إنشاء حمدي خالد');
-console.log(out.join('\n'));
+console.log(out.map((l) => '\u200F' + l).join('\n'));
