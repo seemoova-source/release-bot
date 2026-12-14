@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# تشغيل بوت أغلفة المكتبة من عندنا (من غير ما نستنى جدولة GitHub).
+# بيقرا طلبات NEWNOVEL من @HamdiAppsbot، يرد على صاحب الطلب، يبني الغلاف، يبعته،
+# وبعدين يحفظ الحالة والسجل والصور في ريبو release-bot عن طريق save.py.
+#
+# الاستخدام:
+#   TOKEN_FILE=/path/to/token GH_PAT_FILE=/path/to/pat ./run-local.sh
+#
+# مفيش أي سر جوه الملف ده. التوكن والـPAT بيتقروا من ملفات بره الريبو.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(dirname "$HERE")"
+cd "$REPO"
+
+TOKEN_FILE="${TOKEN_FILE:-/home/sandbox/.vault/telegram-bot-hamdy-apps-channel-16fe84/password}"
+GH_PAT_FILE="${GH_PAT_FILE:-/home/sandbox/.vault/github-pat-seemoova-source-repo-workflow-958806/password}"
+REMOTE="${REMOTE:-origin}"
+BRANCH="${BRANCH:-main}"
+
+if [ ! -f "$TOKEN_FILE" ]; then
+  echo "مفيش ملف توكن في: $TOKEN_FILE" >&2
+  echo "هاته بـ: tools vault write-file --name \"Telegram bot - Hamdy apps channel\" --key password --return-channel app_chat" >&2
+  exit 2
+fi
+
+# آخر نسخة من الريبو قبل أي حساب للسجل
+git fetch -q "$REMOTE" "$BRANCH"
+git reset --hard -q FETCH_HEAD
+
+wc -c < cover-bot/cover-requests.jsonl > /tmp/cover-log-size 2>/dev/null || echo 0 > /tmp/cover-log-size
+python3 cover-bot/bot.py --once --token-file "$TOKEN_FILE"
+
+# الحفظ في الريبو محتاج صلاحية دفع؛ لو مش موجودة بنكمّل من غير ما نوقف البوت
+if [ -f "$GH_PAT_FILE" ]; then
+  PAT="$(cat "$GH_PAT_FILE")"
+  export GIT_CONFIG_COUNT=1
+  export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+  export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x:%s' "$PAT" | base64 -w0)"
+  python3 cover-bot/save.py --log-before "$(cat /tmp/cover-log-size)" \
+    --message "cover-bot: run $(date -u +%FT%TZ)"
+else
+  echo "تحذير: مفيش PAT للحفظ — الأغلفة اتبعتت بس الحالة مش هتتحفظ في الريبو." >&2
+fi
