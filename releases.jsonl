@@ -102,3 +102,11 @@
 {"ts": "2026-12-14T18:53:38Z", "app": "sarab", "name": "سَراب", "version": "1.7.80", "chat": "-1005969620124", "message_id": 27, "auto": true, "platform": "windows", "verified_live": true}
 {"ts": "2026-12-14T18:53:38Z", "app": "sarab", "name": "سَراب", "version": "1.7.81", "chat": "-1005969620124", "message_id": 28, "auto": true, "platform": "windows", "verified_live": true}
 {"ts": "2026-12-14T18:58:59.000Z", "app": "sarab-android", "name": "سَراب", "version": "1.7.83", "chat": "-1005969620124", "message_id": 30, "auto": true, "platform": "android", "verified_live": true, "asset_size": 75170775}
+{"ts": "2026-12-14T18:58:59.000Z", "app": "sarab", "name": "سَراب", "version": "1.7.82", "chat": "-1005969620124", "message_id": 29, "auto": true, "platform": "windows", "verified_live": true}
+{"ts": "2026-12-14T18:58:59.000Z", "app": "sarab", "name": "سَراب", "version": "1.7.83", "chat": "-1005969620124", "message_id": 31, "auto": true, "platform": "windows", "verified_live": true}
+{"ts": "2026-12-14T21:03:00+02:00", "app": "hamdy-apps-page", "name": "hamdy-apps", "version": "web:af22fc7b3156ad661f07a288d4740555ea73a273", "seeded": true, "web": true}
+{"ts": "2026-12-14T21:03:00+02:00", "app": "prompt-library", "name": "hamdy-prompt-library", "version": "web:76ee839484d0547dad050f5e554d2e0aed18bcfd", "seeded": true, "web": true}
+{"ts": "2026-12-14T21:03:00+02:00", "app": "rawi-game-2d", "name": "siraj-war-2d", "version": "web:02764f72c37ca9801eaad2995c3851453a14f1fa", "seeded": true, "web": true}
+{"ts": "2026-12-14T21:03:00+02:00", "app": "rawi-studio", "name": "rawi-studio", "version": "web:f02485b683f99f7d36196310a3db6efdeeda5f4c", "seeded": true, "web": true}
+{"ts": "2026-12-14T21:03:00+02:00", "app": "siraj-web", "name": "siraj-web", "version": "web:3b2c9addc21ecb49671e608b194d6222d61e7b66", "seeded": true, "web": true}
+{"ts": "2026-12-14T21:03:00+02:00", "app": "seven-chapters", "name": "seven-chapters", "version": "web:2fa132b6652948d491120b3d2e379ed4c121e41e", "seeded": true, "web": true}
