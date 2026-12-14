@@ -94,7 +94,7 @@ function buildMessage(app, o) {
   }
   lines.push('━━━━━━━━━━━━━━');
   lines.push('من إنشاء حمدي خالد · تحديثات كل البرامج');
-  return lines.join('\n');
+  return lines.map((l) => '\u200F' + l).join('\n');
 }
 
 function esc(s) {
@@ -126,7 +126,7 @@ async function sendMessage(token, chat, text, extra = {}) {
     chat_id: chat,
     text,
     parse_mode: 'HTML',
-    disable_web_page_preview: false,
+    disable_web_page_preview: true,
     ...extra,
   });
 }
