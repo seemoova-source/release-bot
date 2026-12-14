@@ -85,3 +85,37 @@ node sync.mjs --token-file <token> --gh-token-file /tmp/gh-pat  # ينشر ال�
 
 - توكن البوت في الـvault بس. ممنوع يظهر في محادثة أو في ريبو أو في لوج.
 - الريبو ده عام، فممنوع فيه أي توكن أو رقم سري.
+
+## بوت أغلفة المكتبة (cover-bot)
+
+لما حد يبعت طلب غلاف من مكتبة البرومبتات (زرار «افتح @HamdiAppsbot»)، الرسالة بتوصل البوت: أول سطر `NEWNOVEL` وبعده JSON فيه `author, title, description, prompt, date`. البوت بياخد الطلب، يرد على صاحبه «طلبك وصل»، يبني الغلاف، ويبعتهوله في نفس الشات.
+
+| ملف | وظيفته |
+|---|---|
+| `cover-bot/bot.py` | يقرا `getUpdates` (الـoffset محفوظ في `state.json` عشان مفيش تكرار)، يرد، يبعت الصورة، ويكتب سطر في `cover-requests.jsonl` |
+| `cover-bot/generate.py` | يبني الغلاف: خلفية + عنوان عربي فخم + سطر تحت العنوان + اسم الكاتب + إطار ولمعة |
+| `cover-bot/fonts/` | Amiri و Aref Ruqaa (رخصة OFL) |
+| `cover-bot/cover-requests.jsonl` | سجل كل طلب: الوقت، صاحب الطلب، الرواية، الحالة، مسار الصورة |
+| `covers/` | صور الأغلفة اللي اتبعتت لأصحابها |
+| `.github/workflows/cover-bot.yml` | بيشغّل البوت على GitHub كل ٥ دقايق |
+
+### التوليد مجاني بالكامل — صفر فلوس وصفر وحدات
+
+- الخلفية من pollinations.ai: من غير مفتاح ومن غير رصيد. حدوده: صورة واحدة كل ٤٥ ثانية لكل IP، والنسخة المجانية بتحط لوجو صغير تحت الصورة — البوت بيقصّه.
+- لو المولّد مش متاح أو وصل للحد، الغلاف يتبني برمجيًا (تدرّج لوني + زخرفة إسلامية + العنوان والإطار).
+- مفيش أي خدمة مدفوعة ولا رصيد ولا وحدات في أي مكان.
+
+### تشغيل يدوي
+
+```bash
+# ١) هات التوكن في ملف مؤقت (ممنوع طبعه)
+tools vault write-file --name "Telegram bot - Hamdy apps channel" --key password --return-channel app_chat
+
+# ٢) جرّب من غير أي إرسال
+python3 cover-bot/bot.py --once --token-file <token> --dry-run
+
+# ٣) شغّل بجد
+python3 cover-bot/bot.py --once --token-file <token>
+```
+
+على GitHub التوكن في Secrets باسم `TELEGRAM_BOT_TOKEN`. ممنوع يتحط في الريبو أو في أي لوج.

@@ -1,0 +1,50 @@
+name: cover-bot
+
+# بوت أغلفة المكتبة: يقرا طلبات @HamdiAppsbot كل ٥ دقايق،
+# يرد على صاحب الطلب، يبني الغلاف (مجاني بالكامل)، ويبعتهوله.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cover-bot
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: تنصيب المكتبات
+        run: pip install --quiet --disable-pip-version-check pillow arabic-reshaper python-bidi
+
+      - name: قراءة الطلبات وبناء الأغلفة
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python cover-bot/bot.py --once
+
+      - name: حفظ الحالة والسجل والأغلفة
+        run: |
+          git config user.name "cover-bot"
+          git config user.email "cover-bot@users.noreply.github.com"
+          mkdir -p covers
+          date -u +%F > cover-bot/heartbeat.txt
+          git add -A cover-bot covers
+          if git diff --cached --quiet; then
+            echo "مفيش جديد"
+            exit 0
+          fi
+          git commit -m "cover-bot: $(date -u +%FT%TZ)"
+          git pull --rebase --autostash
+          git push
