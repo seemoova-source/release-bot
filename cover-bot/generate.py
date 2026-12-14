@@ -151,7 +151,7 @@ def fetch_ai_background(prompt: str, seed: int) -> Image.Image | None:
     """رسم مجاني من بوليناشنز — من غير مفتاح ومن غير رصيد. محاولات محدودة."""
     for attempt in range(3):
         q = urllib.parse.urlencode(
-            {"width": 832, "height": 1248, "model": "sana", "nologo": "true", "seed": seed}
+            {"width": 832, "height": 1248, "model": "sana", "seed": seed}
         )
         url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt[:900])}?{q}"
         try:
@@ -166,15 +166,14 @@ def fetch_ai_background(prompt: str, seed: int) -> Image.Image | None:
         except urllib.error.HTTPError as e:
             detail = ""
             try:
-                detail = e.read().decode("utf-8", "replace")[:160].replace("\n", " ")
+                detail = e.read().decode("utf-8", "replace")[:600].replace("\n", " ")
             except Exception:  # noqa: BLE001
                 pass
             wait = min(_retry_after(e) or 6.0 * (attempt + 1), 60.0)
             print(f"[image] محاولة {attempt + 1} فشلت (HTTP {e.code}) {detail} — هستنى {wait:.0f}ث",
                   file=sys.stderr)
             if e.code == 400 and attempt == 0:
-                prompt = prompt[:260]  # جرّب وصف أقصر
-                continue
+                time.sleep(3)
             time.sleep(wait)
         except Exception as e:  # noqa: BLE001
             wait = min(_retry_after(e) or 6.0 * (attempt + 1), 60.0)
