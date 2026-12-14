@@ -48,4 +48,5 @@ jobs:
           python cover-bot/bot.py --once
 
       - name: حفظ الحالة والسجل والأغلفة
-        run: python cover-bot/save.py --log-before "$(cat /tmp/log-size)" --message "cover-bot: $(date -u +%FT%TZ)"
+        run: |
+          python cover-bot/save.py --log-before "$(cat /tmp/log-size)" --message "cover-bot: $(date -u +%FT%TZ)"
