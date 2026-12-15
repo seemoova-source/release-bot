@@ -143,3 +143,4 @@
 {"ts":"2026-12-15T20:28:12.760Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:4e44c800d63a00083678eb11215f8178de694c6c","chat":"-1005969620124","message_id":60,"auto":true,"web":true}
 {"ts":"2026-12-15T20:47:39.513Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:20aeec4bf7e6f86573fede3aff321e5aaea62086","chat":"-1005969620124","message_id":61,"auto":true,"web":true}
 {"ts":"2026-12-15T21:22:12.577Z","app":"prompt-library","name":"مكتبة البرومبتات","version":"web:22c0370db751cdf7f575b528590b13757a6ce337","seeded":true,"web":true}
+{"ts":"2026-12-15T21:29:36.678Z","app":"prompt-library","name":"مكتبة الأوامر","version":"manual:135-19","chat":"-1005969620124","message_id":62,"auto":true,"web":true}
