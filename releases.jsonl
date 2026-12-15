@@ -129,3 +129,5 @@
 {"ts":"2026-12-14T23:16:30.787Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:ace8e0e67db670133e35351f4957c92fd2278d39","chat":"-1005969620124","message_id":50,"auto":true,"web":true}
 {"ts":"2026-12-14T23:16:31.045Z","app":"rawi-game-2d","name":"حرب الروايات 2D","version":"web:d85e95bd52c94c0132fb4fc979bb66d60beef605","chat":"-1005969620124","message_id":51,"auto":true,"web":true}
 {"ts":"2026-12-15T00:48:32.385Z","app":"rawi-game-2d","name":"حرب الروايات 2D","version":"web:4b624947739b5c99d3c5c32ca08646669bccf7fa","chat":"-1005969620124","message_id":52,"auto":true,"web":true}
+{"ts":"2026-12-15T11:33:37.885Z","app":"rawi-game-2d","name":"حرب الروايات 2D","version":"web:964c804012494965893ed0daeec24608f7bc8898","chat":"-1005969620124","message_id":53,"auto":true,"web":true}
+{"ts":"2026-12-15T11:33:38.423Z","app":"prompt-library","name":"مكتبة البرومبتات","version":"web:d3e414812c9f10cfbcf69d807462e8ba6fac060f","chat":"-1005969620124","message_id":54,"auto":true,"web":true}
