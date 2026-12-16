@@ -110,10 +110,24 @@ def main() -> int:
                 for r in fresh:
                     fh.write(json.dumps(r, ensure_ascii=False) + "\n")
 
-        # ٣) الحالة: أكبر offset
+        # ٣) الحالة: أكبر offset + فصل النهاردة + طلبات الغلاف المفتوحة
         repo_state = read(STATE, {"offset": 0})
-        write_json(STATE, {"offset": max(int(repo_state.get("offset", 0)),
-                                         int(local_state.get("offset", 0)))})
+        merged = dict(repo_state)
+        merged["offset"] = max(int(repo_state.get("offset", 0)),
+                               int(local_state.get("offset", 0)))
+        ld = local_state.get("daily") or {}
+        rd = repo_state.get("daily") or {}
+        if ld.get("date") and (not rd.get("date") or str(ld["date"]) >= str(rd["date"])):
+            merged["daily"] = ld
+        pend = dict(repo_state.get("pending") or {})
+        pend.update(local_state.get("pending") or {})
+        if pend:
+            merged["pending"] = pend
+        cp = [x for x in (local_state.get("channel_posts"), repo_state.get("channel_posts"))
+              if isinstance(x, int)]
+        if cp:
+            merged["channel_posts"] = max(cp)
+        write_json(STATE, merged)
 
         # ٤) الطابور: اتحاد
         write_json(QUEUE, merge_queue(read(QUEUE, []), local_queue))

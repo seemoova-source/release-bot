@@ -20,12 +20,16 @@ import argparse
 import json
 import mimetypes
 import os
+import re
+import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -243,87 +247,421 @@ def ack(token: str, chat_id, name: str, title: str, dry_run: bool):
 
 
 def tell(token: str, chat_id, text: str, dry_run: bool):
-    if not dry_run and token:
+    if dry_run or not token:
+        print(f"[dry] {chat_id}: {text[:300]}", file=sys.stderr)
+        return
+    if token:
         tg_call(token, "sendMessage", {"chat_id": chat_id, "text": text,
                                        "disable_web_page_preview": True})
 
 
-# ----------------------------------------------------------------------- تشغيل
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--token-file", default=os.environ.get("TELEGRAM_BOT_TOKEN_FILE"))
-    ap.add_argument("--state", default=os.path.join(HERE, "state.json"))
-    ap.add_argument("--log", default=os.path.join(HERE, "cover-requests.jsonl"))
-    ap.add_argument("--queue", default=os.path.join(HERE, "queue.json"))
-    ap.add_argument("--out-dir", default=os.path.join(os.path.dirname(HERE), "covers"))
-    ap.add_argument("--once", action="store_true", help="دورة واحدة وبس (الافتراضي)")
-    ap.add_argument("--dry-run", action="store_true", help="من غير أي إرسال على تيليجرام")
-    ap.add_argument("--simulate", help="ملف JSON فيه updates للتجربة من غير تيليجرام")
-    args = ap.parse_args()
+# ------------------------------------------------------ أوامر حمدي الشخصية
+# «فصل النهاردة» / «إحصائيات» / «غلاف» — على نفس البوت @HamdiAppsbot.
+# الأرقام كلها من ملفات المكتبة نفسها (library.json) وآخر قراءة حقيقية من تيليجرام.
 
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    if not token and args.token_file:
-        token = open(args.token_file, encoding="utf-8").read().strip()
-    if not token and not args.simulate:
-        print("مفيش توكن: هات ملف التوكن أو TELEGRAM_BOT_TOKEN", file=sys.stderr)
-        return 2
+LIB_PATH = os.path.join(HERE, "library.json")
+CHANNEL = "@seemoova_novels"
+TG_LIMIT = 3800
+TZ = "Africa/Cairo"
+STORY_KIND = {"story": "قصة قصيرة", "novel": "رواية"}
 
-    os.makedirs(args.out_dir, exist_ok=True)
-    state = load_json(args.state, {"offset": 0})
-    queue = load_json(args.queue, [])
-    last_image_at = 0.0
-    summary = {"retried": 0, "new": 0, "sent": 0, "queued": 0, "dropped": 0}
+_lib_cache: dict = {}
 
-    # ١) اللي فشل قبل كده
-    still = []
-    for item in queue:
-        status, last_image_at, err = process_item(item, token, args.out_dir, args.dry_run, last_image_at)
-        append_jsonl(args.log, log_row(item, status, err))
-        summary["retried"] += 1
-        if status in ("sent", "ready_dry_run"):
-            summary["sent"] += 1
-        elif item["attempts"] >= MAX_ATTEMPTS:
-            summary["dropped"] += 1
-            tell(token, item["chat_id"],
-                 f"معلش يا {item['user']}، غلاف «{item['title']}» مش راضي يتعمل عندي.\n"
-                 f"ابعت الطلب تاني من الصفحة وهجيبه على وش تاني: {PAGE}", args.dry_run)
+
+def library() -> dict:
+    if not _lib_cache:
+        _lib_cache.update(load_json(LIB_PATH, {"stats": {}, "works": []}))
+    return _lib_cache
+
+
+def ar(value) -> str:
+    return str(value).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+
+
+def norm(text: str) -> str:
+    """تطبيع عربي بسيط عشان الأوامر تتقري بأي كتابة (الهمزات، التاء المربوطة، التشكيل)."""
+    t = text or ""
+    # الهمزات والتاء المربوطة الأول، وبعدين التشكيل — الترتيب مهم
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ٱ", "ا"), ("ة", "ه"), ("ى", "ي"),
+                 ("ؤ", "و"), ("ئ", "ي")):
+        t = t.replace(a, b)
+    t = unicodedata.normalize("NFKD", t)
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    t = re.sub(r"[^\w\s/]+", " ", t.lower())
+    return " ".join(t.split())
+
+
+def fetch_text(url: str, timeout: int = 60) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "cover-bot/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def fetch_json(url: str, timeout: int = 60):
+    return json.loads(fetch_text(url, timeout))
+
+
+def sequence(lib: dict) -> list[dict]:
+    """ترتيب «فصل النهاردة»: القصص القصيرة الأول (أحدث حاجة في المكتبة) وبعدها الروايات."""
+    kinds = lib.get("order") or ["story", "novel"]
+    out: list[dict] = []
+    for kind in kinds:
+        out.extend(w for w in lib.get("works", []) if w.get("kind") == kind)
+    return out
+
+
+def chapter_at(lib: dict, pos: int) -> tuple[dict, dict, int]:
+    works = sequence(lib)
+    total = sum(len(w["chapters"]) for w in works)
+    if total:
+        pos %= total
+    upto = 0
+    for w in works:
+        if pos < upto + len(w["chapters"]):
+            return w, w["chapters"][pos - upto], pos
+        upto += len(w["chapters"])
+    return works[0], works[0]["chapters"][0], 0
+
+
+def chapter_text(work: dict, chapter: dict) -> str:
+    ref = chapter["ref"]
+    if work["kind"] == "novel":
+        path, idx = ref.split("#")
+        data = fetch_json("https://raw.githubusercontent.com/seemoova-source/siraj-web/main/" + path)
+        return (data["chapters"][int(idx)].get("x") or "").strip()
+    return fetch_text("https://raw.githubusercontent.com/seemoova-source/"
+                      "seven-chapters/main/data/" + ref).strip()
+
+
+def split_chunks(text: str, limit: int = TG_LIMIT) -> list[str]:
+    parts, cur = [], ""
+    for para in text.split("\n"):
+        para = para.rstrip()
+        while len(para) > limit:  # فقرة أطول من رسالة
+            cut = para.rfind(" ", 0, limit)
+            cut = cut if cut > 200 else limit
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(para[:cut])
+            para = para[cut:].lstrip()
+        if not para:
+            continue
+        if cur and len(cur) + len(para) + 1 > limit:
+            parts.append(cur)
+            cur = para
         else:
-            still.append(item)
-    queue = still
+            cur = f"{cur}\n{para}" if cur else para
+    if cur:
+        parts.append(cur)
+    return parts or [""]
 
-    # ٢) الجديد
-    if args.simulate:
-        updates = load_json(args.simulate, [])
-        if isinstance(updates, dict):
-            updates = updates.get("result", [])
+
+def chapter_header(work: dict, chapter: dict, pos: int, total: int) -> str:
+    label = STORY_KIND.get(work["kind"], "")
+    genre = f" • {work['genre']}" if work.get("genre") else ""
+    line = chapter.get("label") or ""
+    title = chapter.get("title") or ""
+    if line and title and line not in title:
+        chapter_line = f"{line} — {title}"
     else:
-        res = tg_call(token, "getUpdates", {
-            "offset": state.get("offset", 0), "limit": 100, "timeout": 0,
-            "allowed_updates": ["message"],
-        })
-        if not res.get("ok"):
-            print(f"getUpdates فشل: {res.get('description')}", file=sys.stderr)
-            save_json(args.queue, queue)
-            return 1
-        updates = res.get("result") or []
+        chapter_line = title or line
+    return (
+        f"📖 فصل النهاردة\n\n"
+        f"«{work['title']}» — {label}{genre}\n"
+        f"{chapter_line}\n"
+        f"({ar(pos + 1)} من {ar(total)})\n\n"
+        f"{work.get('site', '')}"
+    )
 
-    seen = {
+
+def send_daily(token: str, chat_id, state: dict, dry_run: bool, advance: bool = False) -> dict:
+    lib = library()
+    total = int((lib.get("stats") or {}).get("chapters") or 0)
+    today = datetime.now(ZoneInfo(TZ)).date().isoformat()
+    daily = state.get("daily") or {}
+    same_day = daily.get("date") == today and "pos" in daily
+    if advance:
+        pos = int(daily.get("pos", -1)) + 1
+    elif same_day:
+        pos = int(daily["pos"])
+    else:
+        pos = int(daily.get("pos", -1)) + 1
+
+    work, chapter, pos = chapter_at(lib, pos)
+    text = chapter_text(work, chapter)
+    if not text:
+        tell(token, chat_id, "مش لاقي نص الفصل ده في ملفات المكتبة دلوقتي. جرّب تاني بعد شوية.",
+             dry_run)
+        return {"ok": False, "reason": "empty_text"}
+
+    state["daily"] = {"date": today, "pos": pos}
+    tell(token, chat_id, chapter_header(work, chapter, pos, total), dry_run)
+
+    parts = split_chunks(text)
+    for i, part in enumerate(parts, 1):
+        prefix = f"({ar(i)}/{ar(len(parts))})\n" if len(parts) > 1 else ""
+        tell(token, chat_id, prefix + part, dry_run)
+
+    footer = (f"ده كان «{work['title']}» — {ar(pos + 1)} من {ar(total)} فصل في المكتبة.\n"
+              "لو عايز اللي بعده دلوقتي: «فصل تاني».")
+    if same_day and not advance:
+        footer = "ده نفس فصل النهاردة. لو عايز اللي بعده: «فصل تاني»."
+    tell(token, chat_id, footer, dry_run)
+    return {"ok": True, "work": work["title"], "chapter": chapter.get("title"), "pos": pos,
+            "parts": len(parts)}
+
+
+def channel_numbers(token: str, state: dict) -> dict:
+    out = {"members": None, "posts": None}
+    res = tg_call(token, "getChatMemberCount", {"chat_id": CHANNEL})
+    if res.get("ok"):
+        out["members"] = res.get("result")
+    try:
+        html = fetch_text(f"https://t.me/s/{CHANNEL.lstrip('@')}", timeout=30)
+        ids = [int(x) for x in re.findall(r'data-post="[^/]+/(\d+)"', html)]
+        if ids:
+            out["posts"] = max(ids)
+    except Exception as e:  # noqa: BLE001
+        print(f"[stats] عدد البوستات مش متاح ({e})", file=sys.stderr)
+    if out["posts"] is None:
+        out["posts"] = (state.get("channel_posts") if isinstance(state.get("channel_posts"), int)
+                        else None)
+    elif out["posts"]:
+        state["channel_posts"] = out["posts"]
+    return out
+
+
+def send_stats(token: str, chat_id, state: dict, dry_run: bool) -> dict:
+    lib = library()
+    st = lib.get("stats") or {}
+    ch = channel_numbers(token, state)
+    members = ar(ch["members"]) if ch["members"] is not None else "مش معروف دلوقتي"
+    posts = ar(ch["posts"]) if ch["posts"] is not None else "مش معروف دلوقتي"
+    text = (
+        "📊 إحصائيات المكتبة والقناة\n\n"
+        "📚 المكتبة\n"
+        f"• الأعمال: {ar(st.get('works', 0))} "
+        f"({ar(st.get('novels', 0))} رواية طويلة + {ar(st.get('stories', 0))} قصة قصيرة)\n"
+        f"• الفصول: {ar(st.get('chapters', 0))} "
+        f"({ar(st.get('novel_chapters', 0))} في الروايات + {ar(st.get('story_chapters', 0))} في القصص)\n"
+        f"• الأنواع الأدبية: {ar(st.get('genres', 0))}\n"
+        f"• الأغلفة: {ar(st.get('covers', 0))} "
+        f"({ar(st.get('covers_front', 0))} أمامي + {ar(st.get('covers_back', 0))} خلفي)\n\n"
+        "📣 القناة «حكاية نوح والهدهد»\n"
+        f"• الأعضاء: {members}\n"
+        f"• البوستات: {posts}\n\n"
+        f"أرقام المكتبة متقراية من ملفاتها نفسها (آخر بناء {ar(lib.get('built', ''))})، "
+        "وأرقام القناة لحظة الطلب."
+    )
+    tell(token, chat_id, text, dry_run)
+    return {"members": ch["members"], "posts": ch["posts"]}
+
+
+def cover_ask_title(token: str, chat_id, state: dict, dry_run: bool):
+    state.setdefault("pending", {})[str(chat_id)] = {"step": "title", "ts": time.time()}
+    tell(token, chat_id,
+         "غلاف جديد — تمام.\n\n١) ابعتلي اسم الرواية في رسالة لوحدها.",
+         dry_run)
+
+
+def cover_ask_desc(token: str, chat_id, state: dict, dry_run: bool):
+    tell(token, chat_id,
+         "٢) ابعت النوع والوصف في رسالة واحدة:\n"
+         "• أول سطر: النوع (رومانسي، فانتازيا، درامي…)\n"
+         "• وبعده: وصف الغلاف اللي في دماغك\n\n"
+         "لو مش عايز وصف، اكتب «من غير وصف» وأنا أبني الغلاف من اسم الرواية ونوعها.",
+         dry_run)
+
+
+def cover_build(token: str, chat_id, state: dict, args, dry_run: bool, last_image_at: float):
+    pending = state.setdefault("pending", {})
+    item_state = pending.pop(str(chat_id), {})
+    title = clean(item_state.get("title"), 120)
+    raw = item_state.get("desc_text") or ""
+
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    genre, desc = "", ""
+    if len(lines) > 1:
+        genre, desc = lines[0][:40], "\n".join(lines[1:])[:600]
+    elif lines:
+        one = norm(lines[0])
+        if one not in ("من غير وصف", "بدون وصف", "مفيش وصف", "من غير"):
+            desc = lines[0][:600]
+
+    bits = []
+    if desc:
+        bits.append("موضوع الغلاف: " + desc)
+    bits.append("عالم الرواية: رواية عربية" + (f" — نوعها {genre}" if genre else ""))
+    if genre:
+        bits.append("وتحت العنوان السطر: رواية " + genre)
+    req = {
+        "title": title,
+        "author": "حمدي خالد",
+        "description": desc or (f"رواية {genre}" if genre else title),
+        "prompt": "\n".join(bits),
+        "genre": genre,
+        "date": now_iso(),
+        "source": "telegram-command",
+    }
+    item = {"update_id": None, "chat_id": chat_id, "user": "حمدي", "title": title,
+            "author": "حمدي خالد", "req": req, "attempts": 0}
+    tell(token, chat_id, f"تمام، شغال على غلاف «{title}». هيوصلك هنا أول ما يخلص.", dry_run)
+    status, last_image_at, err = process_item(item, token, args.out_dir, dry_run, last_image_at)
+    append_jsonl(args.log, log_row(item, status, err))
+    if status not in ("sent", "ready_dry_run"):
+        # نفس دورة الطلبات: يدخل الطابور ويتعاد
+        (state.setdefault("_queue_extra", [])).append(item)
+        tell(token, chat_id,
+             "الغلاف وقع في النص. حطيته في طابور الطلبات وهيتعاد لوحده، "
+             "ولو رجع يفشل هبعتلك.", dry_run)
+    return status, last_image_at
+
+
+def commands_menu():
+    return [
+        {"command": "chapter", "description": "فصل النهاردة من المكتبة"},
+        {"command": "next", "description": "الفصل اللي بعده"},
+        {"command": "stats", "description": "إحصائيات المكتبة والقناة"},
+        {"command": "cover", "description": "اطلب غلاف جديد"},
+        {"command": "cancel", "description": "إلغاء طلب الغلاف"},
+    ]
+
+
+WELCOME = (
+    "أهلاً يا حمدي 👋\n\n"
+    "الأوامر اللي عندي:\n"
+    "• «فصل النهاردة» — أبعتلك فصل من مكتبتك، كل يوم فصل جديد.\n"
+    "• «فصل تاني» — اللي بعده على طول.\n"
+    "• «إحصائيات» — أرقام المكتبة والقناة.\n"
+    "• «غلاف» — طلب غلاف جديد، وأعمله وأبعتهولك هنا.\n\n"
+    "أو من المنيو تحت: /chapter /stats /cover"
+)
+
+
+def handle_personal(text: str, chat: dict, user: dict, token: str, state: dict,
+                    args, dry_run: bool, last_image_at: float) -> tuple[bool, float]:
+    """يرجّع (اتعامل معاه؟، آخر وقت صورة)."""
+    chat_id = chat.get("id")
+    cmd = norm(text)
+    print(f"[cmd] user={user.get('id')} chat={chat_id} type={chat.get('type')} text={cmd[:60]!r}",
+          flush=True)
+    pending = state.setdefault("pending", {})
+    owners = {x.strip() for x in (os.environ.get("BOT_OWNER_IDS") or "").split(",") if x.strip()}
+    is_owner = str(user.get("id")) in owners if owners else True
+
+    # الأوامر العامة
+    if cmd in ("/start", "start", "ابدأ", "الاوامر", "اوامر", "help", "/help", "مساعده"):
+        tell(token, chat_id, WELCOME, dry_run)
+        return True, last_image_at
+
+    if not is_owner:
+        tell(token, chat_id,
+             "البوت ده بيبعت أغلفة المكتبة.\n"
+             f"لو عايز غلاف لروايتك، ابعت طلبك من صفحة المكتبة: {PAGE}", dry_run)
+        return True, last_image_at
+
+    if cmd in ("/cancel", "cancel", "الغاء", "بلاش", "الغي"):
+        if str(chat_id) in pending:
+            pending.pop(str(chat_id), None)
+            tell(token, chat_id, "تمام، لغيت طلب الغلاف.", dry_run)
+        else:
+            tell(token, chat_id, "مفيش طلب غلاف مفتوح أصلاً.", dry_run)
+        return True, last_image_at
+
+    if cmd in ("/chapter", "chapter", "فصل النهارده", "فصل النهاردة", "فصل اليوم", "فصل"):
+        pending.pop(str(chat_id), None)
+        send_daily(token, chat_id, state, dry_run)
+        return True, last_image_at
+
+    if cmd in ("/next", "next", "فصل تاني", "فصل تانى", "اللي بعده", "الفصل اللي بعده"):
+        pending.pop(str(chat_id), None)
+        send_daily(token, chat_id, state, dry_run, advance=True)
+        return True, last_image_at
+
+    if cmd in ("/stats", "stats", "احصائيات", "الاحصائيات", "احصاءيات", "احصاييات",
+               "الاحصاييات", "stat"):
+        pending.pop(str(chat_id), None)
+        send_stats(token, chat_id, state, dry_run)
+        return True, last_image_at
+
+    if cmd in ("/cover", "cover", "غلاف", "عايز غلاف", "غلاف جديد"):
+        cover_ask_title(token, chat_id, state, dry_run)
+        return True, last_image_at
+
+    # خطوات طلب الغلاف
+    step = (pending.get(str(chat_id)) or {}).get("step")
+    if step == "title":
+        title = clean(text, 120)
+        if len(norm(title)) < 2:
+            tell(token, chat_id, "اسم الرواية قصير أوي — ابعتهولي تاني.", dry_run)
+            return True, last_image_at
+        pending[str(chat_id)] = {"step": "desc", "title": title, "ts": time.time()}
+        cover_ask_desc(token, chat_id, state, dry_run)
+        return True, last_image_at
+
+    if step == "desc":
+        pending[str(chat_id)]["step"] = "build"
+        pending[str(chat_id)]["desc_text"] = text
+        status, last_image_at = cover_build(token, chat_id, state, args, dry_run, last_image_at)
+        return True, last_image_at
+
+    # رسالة عادية في الخاص: نساعده
+    if chat.get("type") == "private":
+        tell(token, chat_id,
+             "مش فاهم الرسالة دي كأمر.\n\n" + WELCOME, dry_run)
+        return True, last_image_at
+    return False, last_image_at
+
+
+def git_commit(message: str) -> None:
+    """يحفظ الحالة في الريبو من غير ما يوقف البوت لو الدفع فشل."""
+    root = os.path.dirname(HERE)
+
+    def sh(cmd: str):
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True, cwd=root)
+
+    sh("git add -A cover-bot covers")
+    if sh("git diff --cached --quiet").returncode == 0:
+        return
+    sh('git -c user.name="cover-bot" -c user.email="cover-bot@users.noreply.github.com" '
+       f'commit -q -m "{message}"')
+    for _ in range(3):
+        sh("git pull --rebase --autostash -q origin main")
+        if sh("git push -q origin HEAD:main").returncode == 0:
+            return
+        time.sleep(5)
+    print("تحذير: الحالة اتحفظت محليًا بس الدفع للريبو فشل", file=sys.stderr)
+
+
+def seen_keys(log_path: str) -> set:
+    return {
         (r.get("chat_id"), r.get("title"), r.get("date"))
-        for r in read_log(args.log)
+        for r in read_log(log_path)
         if r.get("status") in ("sent", "ready_dry_run")
     }
+
+
+def handle_updates(updates, token, args, state, queue, summary, last_image_at, seen):
+    """بيدّي كل تحديث على مساره: طلب غلاف من الموقع (NEWNOVEL) أو أمر شخصي."""
     for upd in updates:
-        text = ((upd.get("message") or {}).get("text") or "")
+        msg = upd.get("message") or {}
+        text = (msg.get("text") or "")
+        state["offset"] = max(state.get("offset", 0), (upd.get("update_id") or 0) + 1)
+
         if not text.strip().startswith("NEWNOVEL"):
-            state["offset"] = max(state.get("offset", 0), (upd.get("update_id") or 0) + 1)
+            handled, last_image_at = handle_personal(
+                text, msg.get("chat") or {}, msg.get("from") or {},
+                token, state, args, args.dry_run, last_image_at)
+            if handled:
+                summary["new"] += 1
             continue
+
         if summary["new"] >= MAX_PER_RUN:
             print(f"في طلبات أكتر من {MAX_PER_RUN} — الباقي في الدورة الجاية", file=sys.stderr)
             break
-        state["offset"] = max(state.get("offset", 0), (upd.get("update_id") or 0) + 1)
         summary["new"] += 1
 
-        msg = upd.get("message") or {}
         chat = msg.get("chat") or {}
         user = msg.get("from") or {}
         chat_id = chat.get("id")
@@ -354,16 +692,141 @@ def main():
             "title": title, "author": author, "req": req, "attempts": 0,
         }
         ack(token, chat_id, name, title, args.dry_run)
-        status, last_image_at, err = process_item(item, token, args.out_dir, args.dry_run, last_image_at)
+        status, last_image_at, err = process_item(item, token, args.out_dir, args.dry_run,
+                                                  last_image_at)
         append_jsonl(args.log, log_row(item, status, err))
         if status in ("sent", "ready_dry_run"):
             summary["sent"] += 1
         else:
             queue.append(item)
             summary["queued"] += 1
+    return last_image_at
+
+
+def retry_queue(queue, token, args, last_image_at, summary):
+    still = []
+    for item in queue:
+        status, last_image_at, err = process_item(item, token, args.out_dir, args.dry_run,
+                                                  last_image_at)
+        append_jsonl(args.log, log_row(item, status, err))
+        summary["retried"] += 1
+        if status in ("sent", "ready_dry_run"):
+            summary["sent"] += 1
+        elif int(item.get("attempts", 0)) >= MAX_ATTEMPTS:
+            summary["dropped"] += 1
+            tell(token, item["chat_id"],
+                 f"معلش يا {item['user']}، غلاف «{item['title']}» مش راضي يتعمل عندي.\n"
+                 f"ابعت الطلب تاني من الصفحة وهجيبه على وش تاني: {PAGE}", args.dry_run)
+        else:
+            still.append(item)
+    return still, last_image_at
+
+
+def run_loop(token: str, args) -> int:
+    """تشغيل مستمر: يسأل تيليجرام كل شوية ويحفظ الحالة في الريبو."""
+    state = load_json(args.state, {"offset": 0})
+    state.setdefault("daily", {})
+    state.setdefault("pending", {})
+    deadline = time.time() + args.max_minutes * 60
+    last_image_at = 0.0
+    last_commit = 0.0
+    last_retry = time.time()
+    print(f"[loop] بدأ — هيفضل شغال {args.max_minutes} دقيقة", flush=True)
+    while time.time() < deadline:
+        queue = load_json(args.queue, [])
+        summary = {"retried": 0, "new": 0, "sent": 0, "queued": 0, "dropped": 0}
+        res = tg_call(token, "getUpdates", {
+            "offset": state.get("offset", 0), "limit": 100, "timeout": 50,
+            "allowed_updates": ["message"]}, timeout=75)
+        if not res.get("ok"):
+            print(f"getUpdates فشل: {res.get('description')}", file=sys.stderr, flush=True)
+            time.sleep(10)
+            continue
+        updates = res.get("result") or []
+        try:
+            if updates:
+                last_image_at = handle_updates(updates, token, args, state, queue, summary,
+                                               last_image_at, seen_keys(args.log))
+            if queue and time.time() - last_retry > 600:
+                last_retry = time.time()
+                queue, last_image_at = retry_queue(queue, token, args, last_image_at, summary)
+        except Exception as e:  # noqa: BLE001
+            print(f"[loop] غلطة في الدورة ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
+        queue.extend(state.pop("_queue_extra", []))
+        save_json(args.state, state)
+        save_json(args.queue, queue)
+
+        now = time.time()
+        if updates or now - last_commit > 1800:
+            last_commit = now
+            with open(os.path.join(HERE, "heartbeat.txt"), "w", encoding="utf-8") as fh:
+                fh.write(datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %z"))
+            git_commit(f"bot: {now_iso()} — {json.dumps(summary, ensure_ascii=False)}")
+            print(f"[loop] {now_iso()} {summary}", flush=True)
+    git_commit(f"bot: خروج {now_iso()}")
+    print("[loop] خلص الوقت — خرج", flush=True)
+    return 0
+
+# ----------------------------------------------------------------------- تشغيل
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--token-file", default=os.environ.get("TELEGRAM_BOT_TOKEN_FILE"))
+    ap.add_argument("--state", default=os.path.join(HERE, "state.json"))
+    ap.add_argument("--log", default=os.path.join(HERE, "cover-requests.jsonl"))
+    ap.add_argument("--queue", default=os.path.join(HERE, "queue.json"))
+    ap.add_argument("--out-dir", default=os.path.join(os.path.dirname(HERE), "covers"))
+    ap.add_argument("--once", action="store_true", help="دورة واحدة وبس (الافتراضي)")
+    ap.add_argument("--dry-run", action="store_true", help="من غير أي إرسال على تيليجرام")
+    ap.add_argument("--simulate", help="ملف JSON فيه updates للتجربة من غير تيليجرام")
+    ap.add_argument("--loop", action="store_true", help="يفضل شغال ويسأل تيليجرام باستمرار")
+    ap.add_argument("--max-minutes", type=int, default=300, help="أقصى مدة للتشغيل المستمر")
+    args = ap.parse_args()
+
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    if not token and args.token_file:
+        token = open(args.token_file, encoding="utf-8").read().strip()
+    if not token and not args.simulate:
+        print("مفيش توكن: هات ملف التوكن أو TELEGRAM_BOT_TOKEN", file=sys.stderr)
+        return 2
+
+    os.makedirs(args.out_dir, exist_ok=True)
+
+    if args.loop:
+        return run_loop(token, args)
+
+    state = load_json(args.state, {"offset": 0})
+    state.setdefault("daily", {})
+    state.setdefault("pending", {})
+    queue = load_json(args.queue, [])
+    if not args.simulate and not args.dry_run:
+        tg_call(token, "setMyCommands", {"commands": commands_menu()})
+    last_image_at = 0.0
+    summary = {"retried": 0, "new": 0, "sent": 0, "queued": 0, "dropped": 0}
+
+    queue, last_image_at = retry_queue(queue, token, args, last_image_at, summary)
+
+    # ٢) الجديد
+    if args.simulate:
+        updates = load_json(args.simulate, [])
+        if isinstance(updates, dict):
+            updates = updates.get("result", [])
+    else:
+        res = tg_call(token, "getUpdates", {
+            "offset": state.get("offset", 0), "limit": 100, "timeout": 0,
+            "allowed_updates": ["message"],
+        })
+        if not res.get("ok"):
+            print(f"getUpdates فشل: {res.get('description')}", file=sys.stderr)
+            save_json(args.queue, queue)
+            return 1
+        updates = res.get("result") or []
+
+    last_image_at = handle_updates(updates, token, args, state, queue, summary,
+                                   last_image_at, seen_keys(args.log))
 
     if not args.simulate:
         save_json(args.state, state)
+    queue.extend(state.pop("_queue_extra", []))
     save_json(args.queue, queue)
     print(json.dumps({**summary, "updates": len(updates), "offset": state.get("offset"),
                       "queue": len(queue)}, ensure_ascii=False))

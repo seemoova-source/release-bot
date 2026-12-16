@@ -1,0 +1,64 @@
+name: bot
+
+# بوت @HamdiAppsbot — شغال على طول.
+#   • طلبات الأغلفة من صفحة المكتبة (NEWNOVEL)
+#   • أوامر حمدي: «فصل النهاردة» / «فصل تاني» / «إحصائيات» / «غلاف»
+#
+# كل تشغيل بيفضل شغال ~٥ ساعات وبيسأل تيليجرام كل شوية، والجدولة كل ٢٠ دقيقة
+# بتحط تشغيل جديد في الطابور، فمفيش لحظة البوت واقف. مجموعة التسلسل واحدة
+# عشان مايبقاش فيه اتنين بيقروا نفس التحديثات.
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+    inputs:
+      simulate:
+        description: "مسار ملف تجربة داخل الريبو (بيشتغل من غير إرسال)"
+        required: false
+        default: ""
+      minutes:
+        description: "مدة التشغيل بالدقايق"
+        required: false
+        default: "300"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hamdy-bot
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: تنصيب المكتبات
+        run: pip install --quiet --disable-pip-version-check pillow arabic-reshaper python-bidi
+
+      - name: تجربة من غير إرسال
+        if: inputs.simulate != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run \
+            --out-dir /tmp/covers-dry --log /tmp/sim-log.jsonl \
+            --queue /tmp/sim-queue.json --state /tmp/sim-state.json
+
+      - name: البوت شغال
+        if: inputs.simulate == ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BOT_OWNER_IDS: ${{ vars.BOT_OWNER_IDS }}
+        run: |
+          MIN="${{ inputs.minutes }}"
+          python cover-bot/bot.py --loop --max-minutes "${MIN:-300}"

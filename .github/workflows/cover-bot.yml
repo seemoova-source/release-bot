@@ -1,25 +1,26 @@
-name: cover-bot
+name: cover-bot-test
 
-# بوت أغلفة المكتبة: تشغيل يدوي من Actions فقط.
-# يرد على صاحب الطلب، يبني الغلاف (مجاني بالكامل)، ويبعتهوله.
+# تجربة محلية للبوت من غير تيليجرام (من غير أي إرسال).
+# التشغيل الحقيقي بقى في bot.yml اللي شغال على طول — مينفعش يبقى فيه
+# اتنين بيقروا تحديثات نفس البوت في نفس الوقت.
 
 on:
   workflow_dispatch:
     inputs:
       simulate:
-        description: "مسار ملف تجربة داخل الريبو (بيشتغل من غير إرسال)"
-        required: false
-        default: ""
+        description: "مسار ملف تحديثات تجريبي داخل الريبو (مثال: cover-bot/test-request.json)"
+        required: true
+        default: "cover-bot/test-request.json"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: cover-bot
-  cancel-in-progress: false
+  group: cover-bot-test
+  cancel-in-progress: true
 
 jobs:
-  poll:
+  simulate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -32,19 +33,10 @@ jobs:
       - name: تنصيب المكتبات
         run: pip install --quiet --disable-pip-version-check pillow arabic-reshaper python-bidi
 
-      - name: قراءة الطلبات وبناء الأغلفة
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: |
-          wc -c < cover-bot/cover-requests.jsonl > /tmp/log-size 2>/dev/null || echo 0 > /tmp/log-size
-          python cover-bot/bot.py --once
-
       - name: تجربة من غير إرسال
-        if: inputs.simulate != ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run --out-dir /tmp/covers-dry --log /tmp/sim-log.jsonl --queue /tmp/sim-queue.json --state /tmp/sim-state.json
-
-      - name: حفظ الحالة والسجل والأغلفة
         run: |
-          python cover-bot/save.py --log-before "$(cat /tmp/log-size)" --message "cover-bot: $(date -u +%FT%TZ)"
+          python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run \
+            --out-dir /tmp/covers-dry --log /tmp/sim-log.jsonl \
+            --queue /tmp/sim-queue.json --state /tmp/sim-state.json
