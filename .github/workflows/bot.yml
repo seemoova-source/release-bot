@@ -1,42 +1,30 @@
-name: bot
+name: bot-test
 
-# بوت @HamdiAppsbot — شغال على طول.
-#   • طلبات الأغلفة من صفحة المكتبة (NEWNOVEL)
-#   • أوامر حمدي: «فصل النهاردة» / «فصل تاني» / «إحصائيات» / «غلاف»
-#
-# كل تشغيل بيفضل شغال ~٥ ساعات وبيسأل تيليجرام كل شوية، والجدولة كل ٢٠ دقيقة
-# بتحط تشغيل جديد في الطابور، فمفيش لحظة البوت واقف. مجموعة التسلسل واحدة
-# عشان مايبقاش فيه اتنين بيقروا نفس التحديثات.
+# تجربة/فحص من غير أي قراءة تحديثات: simulate فقط.
+# التشغيل الحقيقي بقى على الـrunner المحلي (cover-bot/run-local.sh) — مالك واحد للـgetUpdates.
+# ممنوع نضيف schedule هنا: أي عملية تانية بتقرا getUpdates بتسرق تحديثات صاحب الطلب.
 
 on:
-  schedule:
-    - cron: "*/20 * * * *"
   workflow_dispatch:
     inputs:
       simulate:
-        description: "مسار ملف تجربة داخل الريبو (بيشتغل من غير إرسال)"
-        required: false
-        default: ""
-      minutes:
-        description: "مدة التشغيل بالدقايق"
-        required: false
-        default: "300"
+        description: "مسار ملف تحديثات تجريبي داخل الريبو (مثال: cover-bot/test-request.json)"
+        required: true
+        default: "cover-bot/test-request.json"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: hamdy-bot
-  cancel-in-progress: false
+  group: bot-test
+  cancel-in-progress: true
 
 jobs:
-  poll:
+  simulate:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -46,19 +34,10 @@ jobs:
         run: pip install --quiet --disable-pip-version-check pillow arabic-reshaper python-bidi
 
       - name: تجربة من غير إرسال
-        if: inputs.simulate != ''
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: |
-          python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run \
-            --out-dir /tmp/covers-dry --log /tmp/sim-log.jsonl \
-            --queue /tmp/sim-queue.json --state /tmp/sim-state.json
-
-      - name: البوت شغال
-        if: inputs.simulate == ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           BOT_OWNER_IDS: ${{ vars.BOT_OWNER_IDS }}
         run: |
-          MIN="${{ inputs.minutes }}"
-          python cover-bot/bot.py --loop --max-minutes "${MIN:-300}"
+          python cover-bot/bot.py --simulate "${{ inputs.simulate }}" --dry-run \
+            --out-dir /tmp/covers-dry --log /tmp/sim-log.jsonl \
+            --queue /tmp/sim-queue.json --state /tmp/sim-state.json

@@ -13,6 +13,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$HERE")"
 cd "$REPO"
 
+# مين مسموح له بالأوامر الشخصية: حمدي بس. البوت fail-closed لو المتغير مش متحمّل.
+export BOT_OWNER_IDS="${BOT_OWNER_IDS:-452861563}"
+
 TOKEN_FILE="${TOKEN_FILE:-/home/sandbox/.vault/telegram-bot-hamdy-apps-channel-16fe84/password}"
 GH_PAT_FILE="${GH_PAT_FILE:-/home/sandbox/.vault/github-pat-seemoova-source-repo-workflow-958806/password}"
 REMOTE="${REMOTE:-origin}"
@@ -29,6 +32,14 @@ git fetch -q "$REMOTE" "$BRANCH"
 git reset --hard -q FETCH_HEAD
 
 wc -c < cover-bot/cover-requests.jsonl > /tmp/cover-log-size 2>/dev/null || echo 0 > /tmp/cover-log-size
+
+# تحقق إن المالك متقراي فعلًا — لو مش موجود، البوت هيرفض كل الأوامر الشخصية (fail-closed)
+if [ -z "${BOT_OWNER_IDS:-}" ]; then
+  echo "خطأ: BOT_OWNER_IDS فاضي — الأوامر الشخصية هتتقفل. مش هكمّل." >&2
+  exit 3
+fi
+echo "BOT_OWNER_IDS محمّل (${#BOT_OWNER_IDS} رقم/حروف)"
+
 python3 cover-bot/bot.py --once --token-file "$TOKEN_FILE"
 
 # الحفظ في الريبو محتاج صلاحية دفع؛ لو مش موجودة بنكمّل من غير ما نوقف البوت
