@@ -575,7 +575,14 @@ def handle_personal(text: str, chat: dict, user: dict, token: str, state: dict,
           flush=True)
     pending = state.setdefault("pending", {})
     owners = {x.strip() for x in (os.environ.get("BOT_OWNER_IDS") or "").split(",") if x.strip()}
-    is_owner = str(user.get("id")) in owners if owners else True
+    if not owners:
+        # fail-closed: لو الإعداد ناقص، مفيش أي owner — ولا حمدي نفسه
+        print("[guard] BOT_OWNER_IDS فاضي أو مش موجود — الأوامر الشخصية مقفولة تمامًا",
+              file=sys.stderr, flush=True)
+        tell(token, chat_id, "الأوامر الشخصية مقفولة دلوقتي (إعداد ناقص عند صاحب البوت).",
+             dry_run)
+        return True, last_image_at
+    is_owner = str(user.get("id")) in owners
 
     # الأوامر العامة
     if cmd in ("/start", "start", "ابدأ", "الاوامر", "اوامر", "help", "/help", "مساعده"):
