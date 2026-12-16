@@ -98,8 +98,7 @@ def main() -> int:
     local_queue = read(QUEUE, [])
 
     for attempt in range(3):
-        sh("git fetch -q origin main")
-        sh("git reset --hard -q FETCH_HEAD")
+        sh("git pull --ff-only origin main")
 
         # ٢) السجل: نضيف سطور الدورة دي من غير تكرار
         have = rows(open(LOG, encoding="utf-8").read()) if os.path.exists(LOG) else []

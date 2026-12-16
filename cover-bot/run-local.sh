@@ -27,9 +27,8 @@ if [ ! -f "$TOKEN_FILE" ]; then
   exit 2
 fi
 
-# آخر نسخة من الريبو قبل أي حساب للسجل
-git fetch -q "$REMOTE" "$BRANCH"
-git reset --hard -q FETCH_HEAD
+# آخر نسخة من الريبو قبل أي حساب للسجل، من غير hard reset يمسح شغل الدورة
+git pull --ff-only "$REMOTE" "$BRANCH"
 
 wc -c < cover-bot/cover-requests.jsonl > /tmp/cover-log-size 2>/dev/null || echo 0 > /tmp/cover-log-size
 
@@ -56,7 +55,7 @@ fi
 
 # ─────────────────────────────────────────────────────────────
 # مزامنة قناة الإصدارات + البوست اليومي على نفس الدورة.
-# مهم: بعد save.py (لأنه بيعمل git reset --hard)، وفشلها مايوقفش بوت الأغلفة أبدًا.
+# مهم: بعد save.py (بيحدّث الريبو بـpull --ff-only)، وفشلها مايوقفش بوت الأغلفة أبدًا.
 if command -v node >/dev/null 2>&1; then
   if node sync.mjs --token-file "$TOKEN_FILE" --gh-token-file "$GH_PAT_FILE"; then
     if [ -n "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
