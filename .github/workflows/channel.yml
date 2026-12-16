@@ -7,6 +7,14 @@ name: channel-sync
 on:
   schedule:
     - cron: "*/30 * * * *"
+  # ضمان إضافي: أي دفع على main بيشغّل مزامنة (الجدولة عند جيت هاب ساكتة في الريبو ده).
+  # سجلات النشر نفسها مستثناة عشان مايحصلش حلقة.
+  push:
+    branches: [main]
+    paths-ignore:
+      - "releases.jsonl"
+      - "daily.jsonl"
+      - "polls.jsonl"
   workflow_dispatch:
     inputs:
       dry_run:

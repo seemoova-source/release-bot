@@ -53,3 +53,22 @@ if [ -f "$GH_PAT_FILE" ]; then
 else
   echo "تحذير: مفيش PAT للحفظ — الأغلفة اتبعتت بس الحالة مش هتتحفظ في الريبو." >&2
 fi
+
+# ─────────────────────────────────────────────────────────────
+# مزامنة قناة الإصدارات + البوست اليومي على نفس الدورة.
+# مهم: بعد save.py (لأنه بيعمل git reset --hard)، وفشلها مايوقفش بوت الأغلفة أبدًا.
+if command -v node >/dev/null 2>&1; then
+  if node sync.mjs --token-file "$TOKEN_FILE" --gh-token-file "$GH_PAT_FILE"; then
+    if [ -n "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
+      git add releases.jsonl daily.jsonl polls.jsonl
+      if git commit -q -m "channel-sync: $(date -u +%FT%TZ)"; then
+        git push -q "$REMOTE" HEAD:"$BRANCH" \
+          || echo "تحذير: فشل دفع سجل القناة — الدورة الجاية هتحاول تاني" >&2
+      fi
+    fi
+  else
+    echo "تحذير: sync.mjs فشل — القناة مش هتتزامن في الدورة دي (بوت الأغلفة كمّل عادي)" >&2
+  fi
+else
+  echo "تحذير: node مش موجود على الـrunner — مزامنة القناة متخطية" >&2
+fi
