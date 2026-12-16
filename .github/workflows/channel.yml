@@ -55,13 +55,23 @@ jobs:
       - name: حفظ السجلات
         if: always()
         run: |
+          set -euo pipefail
           git config user.name "release-bot"
           git config user.email "release-bot@users.noreply.github.com"
-          if [ -n "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
-            git add releases.jsonl daily.jsonl polls.jsonl
-            git commit -m "channel-sync: $(date -u +%FT%TZ)"
-            git pull --rebase --quiet origin main || true
-            git push --quiet
-          else
+          if [ -z "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
             echo "مفيش تغيير في السجلات"
+            exit 0
           fi
+          git add releases.jsonl daily.jsonl polls.jsonl
+          git commit -m "channel-sync: $(date -u +%FT%TZ)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --quiet origin main
+            if git push --quiet origin HEAD:main; then
+              echo "السجل اتحفظ (محاولة $i)"
+              exit 0
+            fi
+            echo "push اتزنق، محاولة $i من 5"
+            sleep 3
+          done
+          echo "::error::فشل حفظ السجل في الريبو — الدورة فشلت عشان مفيش نشر مكرر"
+          exit 1
