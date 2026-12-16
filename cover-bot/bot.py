@@ -246,13 +246,18 @@ def ack(token: str, chat_id, name: str, title: str, dry_run: bool):
                                        "disable_web_page_preview": True})
 
 
-def tell(token: str, chat_id, text: str, dry_run: bool):
+def tell(token: str, chat_id, text: str, dry_run: bool, markup: dict | None = None):
     if dry_run or not token:
         print(f"[dry] {chat_id}: {text[:300]}", file=sys.stderr)
         return
     if token:
-        tg_call(token, "sendMessage", {"chat_id": chat_id, "text": text,
-                                       "disable_web_page_preview": True})
+        payload = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+        if markup:
+            payload["reply_markup"] = markup
+        res = tg_call(token, "sendMessage", payload)
+        if not res.get("ok"):
+            print(f"[tell] فشل الإرسال لـ{chat_id}: {res.get('description')}", file=sys.stderr,
+                  flush=True)
 
 
 # ------------------------------------------------------ أوامر حمدي الشخصية
@@ -528,9 +533,31 @@ def commands_menu():
     ]
 
 
+PORTAL_URL = "https://seemoova-source.github.io/siraj-web/apps/"
+
+
+def portal_keyboard() -> dict:
+    """زرار واحد يفتح بوابة كل برامج حمدي جوّه تيليجرام."""
+    return {"inline_keyboard": [[{"text": "🚀 افتح بوابة البرامج", "web_app": {"url": PORTAL_URL}}]]}
+
+
+def setup_bot_ui(token: str, dry_run: bool) -> None:
+    """منيو الأوامر + زرار المنيو اللي بيفتح البوابة — مرة كل تشغيل."""
+    if dry_run or not token:
+        return
+    res = tg_call(token, "setMyCommands", {"commands": commands_menu()})
+    if not res.get("ok"):
+        print(f"[ui] منيو الأوامر: {res.get('description')}", file=sys.stderr, flush=True)
+    res = tg_call(token, "setChatMenuButton", {"menu_button": {
+        "type": "web_app", "text": "برامج حمدي", "web_app": {"url": PORTAL_URL}}})
+    if not res.get("ok"):
+        print(f"[ui] زرار المنيو: {res.get('description')}", file=sys.stderr, flush=True)
+
+
 WELCOME = (
     "أهلاً يا حمدي 👋\n\n"
-    "الأوامر اللي عندي:\n"
+    "دوس على الزرار اللي تحت تفتح بوابة كل برامجك وألعابك في تيليجرام على طول.\n\n"
+    "وأوامري:\n"
     "• «فصل النهاردة» — أبعتلك فصل من مكتبتك، كل يوم فصل جديد.\n"
     "• «فصل تاني» — اللي بعده على طول.\n"
     "• «إحصائيات» — أرقام المكتبة والقناة.\n"
@@ -552,7 +579,7 @@ def handle_personal(text: str, chat: dict, user: dict, token: str, state: dict,
 
     # الأوامر العامة
     if cmd in ("/start", "start", "ابدأ", "الاوامر", "اوامر", "help", "/help", "مساعده"):
-        tell(token, chat_id, WELCOME, dry_run)
+        tell(token, chat_id, WELCOME, dry_run, markup=portal_keyboard())
         return True, last_image_at
 
     if not is_owner:
@@ -609,7 +636,7 @@ def handle_personal(text: str, chat: dict, user: dict, token: str, state: dict,
     # رسالة عادية في الخاص: نساعده
     if chat.get("type") == "private":
         tell(token, chat_id,
-             "مش فاهم الرسالة دي كأمر.\n\n" + WELCOME, dry_run)
+             "مش فاهم الرسالة دي كأمر.\n\n" + WELCOME, dry_run, markup=portal_keyboard())
         return True, last_image_at
     return False, last_image_at
 
@@ -731,6 +758,7 @@ def run_loop(token: str, args) -> int:
     last_image_at = 0.0
     last_commit = 0.0
     last_retry = time.time()
+    setup_bot_ui(token, args.dry_run)
     print(f"[loop] بدأ — هيفضل شغال {args.max_minutes} دقيقة", flush=True)
     while time.time() < deadline:
         queue = load_json(args.queue, [])
@@ -798,8 +826,8 @@ def main():
     state.setdefault("daily", {})
     state.setdefault("pending", {})
     queue = load_json(args.queue, [])
-    if not args.simulate and not args.dry_run:
-        tg_call(token, "setMyCommands", {"commands": commands_menu()})
+    if not args.simulate:
+        setup_bot_ui(token, args.dry_run)
     last_image_at = 0.0
     summary = {"retried": 0, "new": 0, "sent": 0, "queued": 0, "dropped": 0}
 
