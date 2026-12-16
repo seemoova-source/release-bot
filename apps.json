@@ -315,5 +315,10 @@
       "group": "apps",
       "blurb": "نسخة أندرويد محدثة مع إضافات القرآن."
     }
-  ]
+  ],
+  "daily": {
+    "slot": "20:00",
+    "timezone": "Africa/Cairo",
+    "library_url": "https://seemoova-source.github.io/siraj-web/reading/"
+  }
 }

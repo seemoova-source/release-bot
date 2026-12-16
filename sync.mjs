@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runDaily } from './daily.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APPS = path.join(HERE, 'apps.json');
@@ -69,11 +70,13 @@ async function gh(url) {
   return res.json();
 }
 
-async function send(token, chat, text) {
+async function send(token, chat, text, button) {
+  const payload = { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true };
+  if (button) payload.reply_markup = { inline_keyboard: [[button]] };
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    body: JSON.stringify(payload),
   });
   const d = await res.json();
   if (!d.ok) throw new Error(d.description || res.status);
@@ -83,6 +86,16 @@ async function send(token, chat, text) {
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const reg = JSON.parse(fs.readFileSync(APPS, 'utf8'));
+  if (!o['dry-run'] && !o.seed && !o['seed-web']) {
+    // البوست اليومي بيركب على نفس الدورة: لو المعاد جه والنهاردة لسه مفيش بوست، بينزل هنا.
+    try {
+      const daily = await runDaily({ tokenFile: o['token-file'], chat: o.chat });
+      if (daily.status === 'posted') console.log(`[daily] ${daily.item.work.title} — ${daily.item.chapter} → ${daily.chat} (${daily.message_id})`);
+      else console.log(`[daily] ${daily.status}`);
+    } catch (e) {
+      console.error(`[daily] فشل: ${e.message}`);
+    }
+  }
   if (o['gh-token-file']) GH_TOKEN = fs.readFileSync(o['gh-token-file'], 'utf8').trim();
   const done = postedKeys();
   const since = o.since ? new Date(o.since + 'T00:00:00Z') : new Date(Date.now() - 36 * 3600 * 1000);
@@ -159,11 +172,11 @@ async function main() {
         '━━━━━━━━━━━━━━',
         'من إنشاء حمدي خالد · تحديثات كل البرامج',
       ].map((l) => '\u200F' + l).join('\n');
-      if (o['dry-run']) { console.log('-----'); console.log(text); continue; }
+      if (o['dry-run']) { console.log('-----'); console.log(text); console.log(`[زرار] 🌐 افتح الصفحة → ${w.app.links.web}`); continue; }
       if (o.seed) { appendLog({ ts: new Date().toISOString(), app: w.app.id, name: w.app.name_ar, version: w.version, seeded: true, web: true }); done.add(`${w.app.id}@${w.version}`); continue; }
       const token = fs.readFileSync(o['token-file'], 'utf8').trim();
       const chat = o.chat || reg.channel.chat_id || reg.channel.username;
-      const sent = await send(token, chat, text);
+      const sent = await send(token, chat, text, { text: '🌐 افتح الصفحة', url: w.app.links.web });
       appendLog({ ts: new Date().toISOString(), app: w.app.id, name: w.app.name_ar, version: w.version, chat: String(chat), message_id: sent.message_id, auto: true, web: true });
       done.add(`${w.app.id}@${w.version}`);
       console.log(`[sent] ${w.app.id} ${w.version} → ${chat} (${sent.message_id})`);
@@ -193,10 +206,10 @@ async function main() {
       console.log(`[seed] ${f.app.id}@${f.version}`);
       continue;
     }
-    if (o['dry-run']) { console.log('-----'); console.log(text); continue; }
+    if (o['dry-run']) { console.log('-----'); console.log(text); console.log(`[زرار] ⬇️ نزّل النسخة (${platform}) → ${f.release.assets[0].browser_download_url}`); continue; }
     const token = fs.readFileSync(o['token-file'], 'utf8').trim();
     const chat = o.chat || reg.channel.chat_id || reg.channel.username;
-    const sent = await send(token, chat, text);
+    const sent = await send(token, chat, text, { text: `⬇️ نزّل النسخة (${platform})`, url: f.release.assets[0].browser_download_url });
     appendLog({ ts: new Date().toISOString(), app: f.app.id, name: f.app.name_ar, version: f.version, chat: String(chat), message_id: sent.message_id, auto: true });
     done.add(`${f.app.id}@${f.version}`);
     console.log(`[sent] ${f.app.id}@${f.version} → ${chat} (${sent.message_id})`);

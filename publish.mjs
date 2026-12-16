@@ -101,6 +101,39 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/** زرار التحميل المباشر: أول لينك في البوست، ومن غير تكرار. */
+function primaryLink(app, o) {
+  const first = (o.link || [])[0];
+  if (first) return first.includes('=') ? first.slice(first.indexOf('=') + 1) : first;
+  for (const [k, url] of Object.entries(app.links || {})) {
+    if (k === 'releases') continue;
+    if (url) return url;
+  }
+  return (app.links && app.links.releases) || '';
+}
+
+/** لو اللينك صفحة إصدارات، ندوّر على ملف آخر إصدار عشان الزرار ينزّل على طول. */
+async function resolveAsset(url, ghTokenFile) {
+  if (!ghTokenFile || !/\/releases\/?$/i.test(url)) return url;
+  const m = /github\.com\/([^/]+\/[^/]+)\/releases/i.exec(url);
+  if (!m) return url;
+  const token = fs.readFileSync(ghTokenFile, 'utf8').trim();
+  if (!token) return url;
+  const res = await fetch(`https://api.github.com/repos/${m[1]}/releases?per_page=5`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'release-bot' },
+  });
+  if (!res.ok) return url;
+  const rels = await res.json();
+  const rel = (Array.isArray(rels) ? rels : []).find((r) => !r.draft && !r.prerelease && r.assets?.length);
+  return rel?.assets?.[0]?.browser_download_url || url;
+}
+
+function downloadButton(url) {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  const isRelease = /\/releases/i.test(url);
+  return { inline_keyboard: [[{ text: isRelease ? '⬇️ نزّل آخر نسخة' : '🌐 افتح الصفحة', url }]] };
+}
+
 function getToken(o) {
   if (o['token-file']) {
     const t = fs.readFileSync(o['token-file'], 'utf8').trim();
@@ -163,14 +196,17 @@ async function main() {
     console.error(`الرسالة طويلة (${text.length} حرف) — قلّل النقاط أو ارفع التفاصيل على لينك.`);
     process.exit(2);
   }
+  const buttonUrl = o['no-button'] ? '' : await resolveAsset(primaryLink(app, o), o['gh-token-file']);
+  const button = o['no-button'] ? null : downloadButton(buttonUrl);
   if (o['dry-run']) {
     console.log(text);
+    if (button) console.log('\n[زرار] ' + JSON.stringify(button.inline_keyboard[0][0], null, 0));
     return;
   }
   const token = getToken(o);
   const chat = o.chat || reg.channel.chat_id || reg.channel.username;
   if (!chat) throw new Error('مفيش وجهة: حدّد --chat أو املأ channel.chat_id في apps.json');
-  const sent = await sendMessage(token, chat, text);
+  const sent = await sendMessage(token, chat, text, button ? { reply_markup: button } : {});
   for (const f of o.files) {
     if (fs.statSync(f).size > MAX_UPLOAD) continue;
     await sendFile(token, chat, f);
