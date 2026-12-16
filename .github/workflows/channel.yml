@@ -1,0 +1,67 @@
+name: channel-sync
+
+# المسار الوحيد للنشر على قناة @hamdiapps:
+# كل ٣٠ دقيقة يقرأ إصدارات GitHub، ينشر أي إصدار جديد، وبعدها يشوف البوست اليومي.
+# تشغيل يدوي: Actions ← channel-sync ← Run workflow.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "تجربة من غير نشر"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: channel-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: التوكنات في ملفات مؤقتة
+        run: |
+          umask 077
+          printf '%s' "${{ secrets.TELEGRAM_BOT_TOKEN }}" > /tmp/tg-token
+          printf '%s' "${{ github.token }}" > /tmp/gh-token
+          test -s /tmp/tg-token || { echo "سر TELEGRAM_BOT_TOKEN فاضي أو مش متسجل"; exit 1; }
+          test -s /tmp/gh-token
+
+      - name: مزامنة الإصدارات + البوست اليومي
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node sync.mjs --dry-run --gh-token-file /tmp/gh-token
+          else
+            node sync.mjs --token-file /tmp/tg-token --gh-token-file /tmp/gh-token
+          fi
+
+      - name: مسح التوكنات
+        if: always()
+        run: rm -f /tmp/tg-token /tmp/gh-token
+
+      - name: حفظ السجلات
+        if: always()
+        run: |
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          if [ -n "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
+            git add releases.jsonl daily.jsonl polls.jsonl
+            git commit -m "channel-sync: $(date -u +%FT%TZ)"
+            git pull --rebase --quiet origin main || true
+            git push --quiet
+          else
+            echo "مفيش تغيير في السجلات"
+          fi
