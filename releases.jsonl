@@ -149,3 +149,4 @@
 {"app":"prompt-library","name":"مكتبة البرومبتات","version":"web:0c431ca583670fa13a7f6a2686c487c5e62005ec","seeded":true,"web":true,"ts":"2026-12-15T22:21:29.536Z"}
 {"ts":"2026-12-15T22:49:35.888Z","app":"seven-chapters","name":"رواية الـ٧ فصول","version":"web:98bbe2a028c18ae720846d77fba953c28ea0548d","seeded":true,"web":true}
 {"ts":"2026-12-16T05:12:35.942Z","app":"sarab","name":"سَراب","version":"1.7.87","title":"","chat":"-1005969620124","message_id":68,"links":[],"files":[]}
+{"ts":"2026-12-16T05:28:05.731Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:1b76c0dea043c0adf550eb8cad73201d7a426914","chat":"-1005969620124","message_id":69,"auto":true,"web":true}
