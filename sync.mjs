@@ -132,6 +132,27 @@ async function main() {
     '02764f72c37ca9801eaad2995c3851453a14f1fa',
     '0ca0816850bff2a93b81b7722713358e87f4e354',
   ]);
+  // Only files that actually serve the root homepage may trigger its update notice.
+  // Paths are grounded in each repository's published root index and its loaded assets.
+  const homepageFiles = {
+    'rawi-studio': { exact: ['index.html'] },
+    'seven-chapters': {
+      exact: ['index.html', 'sw.js', 'manifest.webmanifest', 'assets/site.css', 'assets/site.js', 'assets/fonts.css', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png'],
+      prefixes: ['assets/fonts/', 'covers/'],
+    },
+    'prompt-library': {
+      exact: ['index.html', 'novels7.js', 'covers.js', 'fonts.js', 'novels.json', '1-sw.js', '2-manifest.webmanifest', '3-icon-192-new.png', '3-icon-192.png', '4-icon-512.png', '4-icon-maskable-512.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
+    },
+    'siraj-web': { exact: ['index.html', 'sw.js', 'telegram-web-app.js', 'manifest.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'og-cover.jpg'] },
+    'rawi-game-2d': { exact: ['index.html', 'sw.js', 'manifest.json', 'icon.png', 'icon-maskable.png'] },
+  };
+  function servesHomepage(appId, filename) {
+    const file = String(filename || '').replace(/^\.\//, '').replace(/^\/+/, '');
+    if (!file || file.split('/').some((part) => part.toLowerCase().includes('preview'))) return false;
+    const rules = homepageFiles[appId];
+    return !!rules && (rules.exact.includes(file) || (rules.prefixes || []).some((prefix) => file.startsWith(prefix)));
+  }
+
   const webUpdates = [];
   for (const app of webApps) {
     const commits = await gh(`https://api.github.com/repos/${app.repo}/commits?per_page=1`);
@@ -141,7 +162,17 @@ async function main() {
     const version = `web:${c.sha}`;
     if (pageSuccesses.has(c.sha)) { done.add(`${app.id}@${version}`); continue; }
     if (done.has(`${app.id}@${version}`)) continue;
-    webUpdates.push({ app, version, commit: c });
+    const details = await gh(`https://api.github.com/repos/${app.repo}/commits/${c.sha}`);
+    if (!details || !Array.isArray(details.files)) {
+      console.error(`[skip] تعذر فحص الملفات المتغيرة في ${app.id}@${c.sha}؛ مش هنعلن عن تحديث الصفحة من غير تأكيد.`);
+      continue;
+    }
+    const changed = details.files.map((f) => f.filename).filter((file) => servesHomepage(app.id, file));
+    if (!changed.length) {
+      console.log(`[skip-page] ${app.id}@${c.sha}: مفيش تغيير في ملفات الصفحة الرئيسية`);
+      continue;
+    }
+    webUpdates.push({ app, version, commit: c, changedFiles: changed });
   }
   const githubErrorsAfterPages = GH_ERRORS.length - githubErrorsAfterReleases;
   if (githubErrorsAfterPages) console.error(`تعذر فحص ${githubErrorsAfterPages} مستودع صفحات بسبب معدل GitHub؛ ستظل فحوص الإصدارات المكتملة صالحة.`);
