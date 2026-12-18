@@ -86,8 +86,8 @@
 {"ts": "2026-12-14T15:54:09.013Z", "app": "rawnaq-anime", "name": "رونق الأنمي", "version": "1.5", "seeded": true}
 {"ts": "2026-12-14T15:54:09.013Z", "app": "rawnaq-anime", "name": "رونق الأنمي", "version": "1.5.1", "seeded": true}
 {"ts": "2026-12-14T15:54:09.014Z", "app": "rawi-game", "name": "حرب الروايات", "version": "1.1.1", "seeded": true}
-{"ts": "2026-12-14T15:54:09.014Z", "app": "rawi-game", "name": "حرب الروايات", "version": "1.2.0", "seeded": true}
-{"ts": "2026-12-14T16:23:43.219Z", "app": "rawi-game", "name": "حرب الروايات", "version": "1.2.0", "title": "بطل خاص لكل رواية", "chat": "-1005969620124", "message_id": 5, "links": [], "files": ["Harb-Al-Riwayat-1.2.0-android.apk"]}
+{"ts": "2026-12-14T15:54:09.014Z", "app": "rawi-game", "name": "حرب الروايات", "version": "1.2.0", "seeded": true, "obsolete": true, "obsolete_reason": "Historical seed superseded by verified surviving post 10 for rawi-game@1.2.0."}
+{"ts": "2026-12-14T16:23:43.219Z", "app": "rawi-game", "name": "حرب الروايات", "version": "1.2.0", "title": "بطل خاص لكل رواية", "chat": "-1005969620124", "message_id": 5, "links": [], "files": ["Harb-Al-Riwayat-1.2.0-android.apk"], "obsolete": true, "obsolete_reason": "Message 5 is absent from the public channel history; verified surviving post is message 10."}
 {"ts": "2026-12-14T16:24:45.479Z", "app": "rawi-game", "name": "حرب الروايات", "version": "1.2.0", "title": "بطل خاص لكل رواية", "chat": "-1005969620124", "message_id": 10, "links": [], "files": ["Harb-Al-Riwayat-1.2.0-android.apk"]}
 {"ts": "2026-12-14T18:50:53.000Z", "app": "sarab", "name": "سَراب", "version": "1.7.72", "chat": "-1005969620124", "message_id": 17, "auto": true, "platform": "windows", "verified_live": true}
 {"ts": "2026-12-14T18:50:53.000Z", "app": "sarab", "name": "سَراب", "version": "1.7.73", "chat": "-1005969620124", "message_id": 18, "auto": true, "platform": "windows", "verified_live": true}
@@ -148,7 +148,7 @@
 {"app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:c335eb336ca47676628db83896087f6302546c46","seeded":true,"web":true,"ts":"2026-12-15T22:21:29.536Z"}
 {"app":"prompt-library","name":"مكتبة البرومبتات","version":"web:0c431ca583670fa13a7f6a2686c487c5e62005ec","seeded":true,"web":true,"ts":"2026-12-15T22:21:29.536Z"}
 {"ts":"2026-12-15T22:49:35.888Z","app":"seven-chapters","name":"رواية الـ٧ فصول","version":"web:98bbe2a028c18ae720846d77fba953c28ea0548d","seeded":true,"web":true}
-{"ts":"2026-12-16T05:12:35.942Z","app":"sarab","name":"سَراب","version":"1.7.87","title":"","chat":"-1005969620124","message_id":68,"links":[],"files":[]}
+{"ts":"2026-12-16T05:12:35.942Z","app":"sarab","name":"سَراب","version":"1.7.87","title":"","chat":"-1005969620124","message_id":68,"links":[],"files":[],"obsolete":true,"obsolete_reason":"Message 68 is absent from the public channel history; verified surviving post is message 42."}
 {"ts":"2026-12-16T05:28:05.731Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:1b76c0dea043c0adf550eb8cad73201d7a426914","chat":"-1005969620124","message_id":69,"auto":true,"web":true}
 {"ts":"2026-12-16T06:21:44.627Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:19fb0aef155c2452bc3406b27220cdfb1dfc08d6","chat":"-1005969620124","message_id":70,"auto":true,"web":true}
 {"ts":"2026-12-16T06:37:45.927Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:fcff1bca28572f28a7a823c6510be8d3d858fd58","chat":"-1005969620124","message_id":71,"auto":true,"web":true}

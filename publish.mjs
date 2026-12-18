@@ -134,6 +134,16 @@ function downloadButton(url) {
   return { inline_keyboard: [[{ text: isRelease ? '⬇️ نزّل آخر نسخة' : '🌐 افتح الصفحة', url }]] };
 }
 
+function alreadyPosted(appId, version) {
+  if (!fs.existsSync(LOG)) return false;
+  return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).some((line) => {
+    try {
+      const entry = JSON.parse(line);
+      return !entry.obsolete && entry.app === appId && entry.version === version;
+    } catch { return false; }
+  });
+}
+
 function getToken(o) {
   if (o['token-file']) {
     const t = fs.readFileSync(o['token-file'], 'utf8').trim();
@@ -202,6 +212,9 @@ async function main() {
     console.log(text);
     if (button) console.log('\n[زرار] ' + JSON.stringify(button.inline_keyboard[0][0], null, 0));
     return;
+  }
+  if (alreadyPosted(app.id, o.version)) {
+    throw new Error(`الإصدار ${app.id}@${o.version} مسجل كمنشور بالفعل؛ تم إلغاء الإرسال لمنع التكرار.`);
   }
   const token = getToken(o);
   const chat = o.chat || reg.channel.chat_id || reg.channel.username;

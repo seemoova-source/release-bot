@@ -49,7 +49,7 @@ function postedKeys() {
   if (!fs.existsSync(LOG)) return new Set();
   return new Set(
     fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => {
-      try { const e = JSON.parse(l); return `${e.app}@${e.version}`; } catch { return null; }
+      try { const e = JSON.parse(l); return e.obsolete ? null : `${e.app}@${e.version}`; } catch { return null; }
     }).filter(Boolean)
   );
 }
