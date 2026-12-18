@@ -6,6 +6,7 @@
  *   node sync.mjs --token-file /path     # ينشر الجديد فعلاً
  *   node sync.mjs --seed                 # يسجّل كل الإصدارات الحالية كمُنشَرة (بدون إرسال)
  *   node sync.mjs --since 2026-12-14     # يبص على إصدارات من التاريخ ده وبعده
+ *   node sync.mjs --exclude-app <id>     # يستثني تطبيقًا من نشر الإصدار وتحديث الصفحة
  *
  * يسجّل اللي اتنشر في releases.jsonl، فمش هيكرر نفس الإصدار.
  */
@@ -25,11 +26,18 @@ function appendLog(entry) {
 }
 
 function parseArgs(argv) {
-  const out = { json: false };
+  const out = { json: false, 'exclude-app': [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) continue;
     const k = a.slice(2);
+    if (k === 'exclude-app') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('--')) throw new Error('--exclude-app needs an app id');
+      out['exclude-app'].push(value);
+      i++;
+      continue;
+    }
     if (['dry-run', 'seed', 'seed-web', 'json'].includes(k)) { out[k] = true; continue; }
     out[k] = argv[++i];
   }
@@ -98,10 +106,12 @@ async function main() {
   }
   if (o['gh-token-file']) GH_TOKEN = fs.readFileSync(o['gh-token-file'], 'utf8').trim();
   const done = postedKeys();
+  const excludedApps = new Set(o['exclude-app']);
+  if (o['dry-run'] && excludedApps.size) console.log(`[dry-run] app exclusions: ${[...excludedApps].join(', ')}`);
   const since = o.since ? new Date(o.since + 'T00:00:00Z') : new Date(Date.now() - 36 * 3600 * 1000);
-  const trackedApps = reg.apps.filter((a) => a.kind === 'app' && a.repo && a.tag_prefix);
+  const trackedApps = reg.apps.filter((a) => a.kind === 'app' && a.repo && a.tag_prefix && !excludedApps.has(a.id));
   const androidApp = { id: 'sarab-android', name_ar: 'سَراب', kind: 'app', repo: 'seemoova-source/siraj-reading', tag_prefix: 'sarrab-android-v' };
-  const scanApps = [...trackedApps, androidApp];
+  const scanApps = [...trackedApps, ...(excludedApps.has(androidApp.id) ? [] : [androidApp])];
   const repos = [...new Set(scanApps.map((a) => a.repo))];
   const found = [];
 
@@ -123,7 +133,7 @@ async function main() {
   const githubErrorsAfterReleases = GH_ERRORS.length;
   if (githubErrorsAfterReleases) throw new Error(`فشل فحص GitHub في ${githubErrorsAfterReleases} مستودع؛ لم يُنشر شيء لتجنب اعتبار الفحص الجزئي سليمًا.`);
 
-  const webApps = reg.apps.filter((a) => a.kind === 'web' && a.repo && a.links?.web);
+  const webApps = reg.apps.filter((a) => a.kind === 'web' && a.repo && a.links?.web && !excludedApps.has(a.id));
   const pageSuccesses = new Set([
     'f02485b683f99f7d36196310a3db6efdeeda5f4c',
     '3b2c9addc21ecb49671e608b194d6222d61e7b66',

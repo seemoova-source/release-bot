@@ -57,7 +57,16 @@ fi
 # مزامنة قناة الإصدارات + البوست اليومي على نفس الدورة.
 # مهم: بعد save.py (بيحدّث الريبو بـpull --ff-only)، وفشلها مايوقفش بوت الأغلفة أبدًا.
 if command -v node >/dev/null 2>&1; then
-  if node sync.mjs --token-file "$TOKEN_FILE" --gh-token-file "$GH_PAT_FILE"; then
+  # App-specific sync hold: keep maqam-al-harf paused until explicitly cleared.
+  # This affects only channel sync; the cover-request poller above keeps running.
+  SYNC_EXCLUDED_APPS=(
+    "maqam-al-harf"
+  )
+  SYNC_ARGS=()
+  for app_id in "${SYNC_EXCLUDED_APPS[@]}"; do
+    SYNC_ARGS+=(--exclude-app "$app_id")
+  done
+  if node sync.mjs --token-file "$TOKEN_FILE" --gh-token-file "$GH_PAT_FILE" "${SYNC_ARGS[@]}"; then
     if [ -n "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
       git add releases.jsonl daily.jsonl polls.jsonl
       if git commit -q -m "channel-sync: $(date -u +%FT%TZ)"; then
