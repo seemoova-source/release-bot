@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APPS = path.join(HERE, 'apps.json');
 const LOG = path.join(HERE, 'daily.jsonl');
+const RELEASE_LOG = path.join(HERE, 'releases.jsonl');
 const RAW = 'https://raw.githubusercontent.com/seemoova-source/siraj-web/main';
 
 export function parseArgs(argv) {
@@ -46,6 +47,17 @@ function slotMinutes(slot) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(slot || '20:00'));
   if (!m) throw new Error(`معاد غير مفهوم في apps.json: ${slot}`);
   return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function hasWeeklyDigest(date) {
+  if (!fs.existsSync(RELEASE_LOG)) return null;
+  for (const line of fs.readFileSync(RELEASE_LOG, 'utf8').split('\n').filter(Boolean)) {
+    try {
+      const entry = JSON.parse(line);
+      if (entry?.type === 'weekly-digest' && entry.date === date) return entry;
+    } catch { /* ignore malformed ledger line */ }
+  }
+  return null;
 }
 
 function readLedger() {
@@ -174,7 +186,7 @@ async function send(token, chat, text) {
 }
 
 /**
- * البوست اليومي. بترجع {status} واحدة من: posted | skipped-before-slot | skipped-already | dry-run | check
+ * البوست اليومي. بترجع {status} واحدة من: posted | skipped-before-slot | skipped-already | skipped-weekly-digest | dry-run | check
  * o: {tokenFile, chat, dryRun, force, index, check}
  */
 export async function runDaily(o = {}) {
@@ -186,7 +198,9 @@ export async function runDaily(o = {}) {
   const now = cairoNow();
   const ledger = readLedger();
   const today = ledger.find((e) => e.date === now.date);
+  const weeklyDigest = hasWeeklyDigest(now.date);
 
+  if (weeklyDigest) return { status: 'skipped-weekly-digest', date: now.date, slot, digest: weeklyDigest };
   if (o.check) {
     return { status: today ? 'skipped-already' : 'check', date: now.date, slot, posted: today || null, total: ledger.length };
   }
@@ -221,6 +235,7 @@ if (isMain) {
       if (r.status === 'dry-run') { console.log(r.text); return; }
       if (r.status === 'check') { console.log(`مفيش بوست النهاردة (${r.date}) · المعاد ${r.slot} · إجمالي المنشور ${r.total}`); return; }
       if (r.status === 'skipped-already') { console.log(`بوست النهاردة (${r.date}) اتنشر خلاص — message_id=${r.posted.message_id}`); return; }
+      if (r.status === 'skipped-weekly-digest') { console.log(`ملخص الأسبوع اتنشر النهاردة (${r.date}) — مفيش مقتطف يومي`); return; }
       if (r.status === 'skipped-before-slot') { console.log(`لسه بدري على المعاد (${r.slot}) — النهاردة ${r.date}`); return; }
       console.log(`[posted] ${r.item.work.title} — ${r.item.chapter} → ${r.chat} (${r.message_id})`);
     })

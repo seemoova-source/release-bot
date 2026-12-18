@@ -358,5 +358,11 @@
     "slot": "20:00",
     "timezone": "Africa/Cairo",
     "library_url": "https://seemoova-source.github.io/siraj-web/reading/"
+  },
+  "weekly": {
+    "day": "Friday",
+    "slot": "20:00",
+    "timezone": "Africa/Cairo",
+    "first_date": "2026-12-25"
   }
 }

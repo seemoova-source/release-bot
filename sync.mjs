@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * شبكة أمان: يقرأ إصدارات GitHub لكل البرامج وينشر أي إصدار جديد لسه ماتنشرش على تيليجرام.
+ * شبكة أمان: يفحص تحديثات البرامج والصفحات، ويجمع أحدث غير المنشور منها في ملخص أسبوعي.
  *
- *   node sync.mjs --dry-run              # يشوف إيه اللي هينزل بدون إرسال
- *   node sync.mjs --token-file /path     # ينشر الجديد فعلاً
- *   node sync.mjs --seed                 # يسجّل كل الإصدارات الحالية كمُنشَرة (بدون إرسال)
- *   node sync.mjs --since 2026-12-14     # يبص على إصدارات من التاريخ ده وبعده
- *   node sync.mjs --exclude-app <id>     # يستثني تطبيقًا من نشر الإصدار وتحديث الصفحة
+ *   node sync.mjs --dry-run              # يعاين الملخص بدون إرسال
+ *   node sync.mjs --token-file /path     # ينشر الملخص يوم الجمعة بعد 20:00 بتوقيت القاهرة
+ *   node sync.mjs --seed                 # يسجّل أحدث الإصدارات والصفحات كمُعلنة (بدون إرسال)
+ *   node sync.mjs --since 2026-12-14     # يضيّق فحص الإصدارات من التاريخ ده
+ *   node sync.mjs --exclude-app <id>     # يستثني تطبيقًا من فحص الإصدار وتحديث الصفحة
  *
- * يسجّل اللي اتنشر في releases.jsonl، فمش هيكرر نفس الإصدار.
+ * يسجّل المنشورات في releases.jsonl، عشان ما يكررش نفس الإصدار أو الملخص.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runDaily } from './daily.mjs';
+import { buildWeeklyDigest, latestPerProgram, weeklyState } from './weekly.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APPS = path.join(HERE, 'apps.json');
@@ -94,22 +95,12 @@ async function send(token, chat, text, button) {
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const reg = JSON.parse(fs.readFileSync(APPS, 'utf8'));
-  if (!o['dry-run'] && !o.seed && !o['seed-web']) {
-    // البوست اليومي بيركب على نفس الدورة: لو المعاد جه والنهاردة لسه مفيش بوست، بينزل هنا.
-    try {
-      const daily = await runDaily({ tokenFile: o['token-file'], chat: o.chat });
-      if (daily.status === 'posted') console.log(`[daily] ${daily.item.work.title} — ${daily.item.chapter} → ${daily.chat} (${daily.message_id})`);
-      else console.log(`[daily] ${daily.status}`);
-    } catch (e) {
-      console.error(`[daily] فشل: ${e.message}`);
-    }
-  }
   if (o['gh-token-file']) GH_TOKEN = fs.readFileSync(o['gh-token-file'], 'utf8').trim();
   const done = postedKeys();
   const excludedApps = new Set(o['exclude-app']);
   if (o['dry-run'] && excludedApps.size) console.log(`[dry-run] app exclusions: ${[...excludedApps].join(', ')}`);
-  const since = o.since ? new Date(o.since + 'T00:00:00Z') : new Date(Date.now() - 36 * 3600 * 1000);
-  const trackedApps = reg.apps.filter((a) => a.kind === 'app' && a.repo && a.tag_prefix && !excludedApps.has(a.id));
+  const since = o.since ? new Date(o.since + 'T00:00:00Z') : null;
+  const trackedApps = reg.apps.filter((a) => a.kind === 'app' && a.repo && a.tag_prefix != null && !excludedApps.has(a.id));
   const androidApp = { id: 'sarab-android', name_ar: 'سَراب', kind: 'app', repo: 'seemoova-source/siraj-reading', tag_prefix: 'sarrab-android-v' };
   const scanApps = [...trackedApps, ...(excludedApps.has(androidApp.id) ? [] : [androidApp])];
   const repos = [...new Set(scanApps.map((a) => a.repo))];
@@ -118,15 +109,17 @@ async function main() {
   for (const repo of repos) {
     const rels = await gh(`https://api.github.com/repos/${repo}/releases?per_page=30`);
     if (!Array.isArray(rels)) continue;
+    const latestByApp = new Map();
     for (const r of rels) {
-      if (!r.published_at || new Date(r.published_at) < since || r.draft || r.prerelease || !Array.isArray(r.assets) || r.assets.length === 0) continue;
+      if (!r.published_at || (since && new Date(r.published_at) < since) || r.draft || r.prerelease || !Array.isArray(r.assets) || r.assets.length === 0) continue;
       const app = scanApps.find((a) => a.repo === repo && r.tag_name.startsWith(a.tag_prefix));
       if (!app) continue;
       const version = r.tag_name.slice(app.tag_prefix.length) || r.tag_name;
-      if (r.draft || r.prerelease || !Array.isArray(r.assets) || r.assets.length === 0) continue;
-      if (done.has(`${app.id}@${version}`)) continue;
-      if (fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).some((line) => { try { const e = JSON.parse(line); return e.app === app.id && e.version === version; } catch { return false; } })) continue;
-      found.push({ app, version, release: r });
+      const current = latestByApp.get(app.id);
+      if (!current || new Date(r.published_at) > new Date(current.release.published_at)) latestByApp.set(app.id, { app, version, release: r });
+    }
+    for (const update of latestByApp.values()) {
+      if (!done.has(`${update.app.id}@${update.version}`)) found.push(update);
     }
   }
 
@@ -185,75 +178,83 @@ async function main() {
     webUpdates.push({ app, version, commit: c, changedFiles: changed });
   }
   const githubErrorsAfterPages = GH_ERRORS.length - githubErrorsAfterReleases;
-  if (githubErrorsAfterPages) console.error(`تعذر فحص ${githubErrorsAfterPages} مستودع صفحات بسبب معدل GitHub؛ ستظل فحوص الإصدارات المكتملة صالحة.`);
-
-  if (o['seed-web']) {
-    for (const w of webUpdates) {
-      appendLog({ ts: new Date().toISOString(), app: w.app.id, name: w.app.name_ar, version: w.version, seeded: true, web: true });
-      done.add(`${w.app.id}@${w.version}`);
+  if (githubErrorsAfterPages) {
+    console.error(`تعذر فحص ${githubErrorsAfterPages} مستودع صفحات بسبب معدل GitHub؛ ستظل فحوص الإصدارات المكتملة صالحة.`);
+    if (!o['dry-run'] && weeklyState(new Date(), reg.weekly || {}).due) {
+      throw new Error('فشل فحص بعض الصفحات في موعد الملخص الأسبوعي؛ لن يُنشر ملخص ناقص.');
     }
-    console.log(`[seed-web] ${webUpdates.length} صفحة`);
-    webUpdates.length = 0;
   }
 
-  const all = [
-    ...found.map((f) => ({ type: 'release', at: f.release.published_at, value: f })),
-    ...webUpdates.map((w) => ({ type: 'web', at: w.commit.commit?.author?.date || w.commit.commit?.committer?.date || '', value: w })),
-  ].sort((a, b) => new Date(a.at) - new Date(b.at));
-  if (!all.length) { console.log(`مفيش جديد · تم فحص ${repos.length} مستودع إصدار و${webApps.length} صفحة · المكرر المتجاوز: ${done.size}`); return; }
+  if (o.seed || o['seed-web']) {
+    const seeded = o.seed
+      ? [...found.map((item) => ({ ...item, type: 'release' })), ...webUpdates.map((item) => ({ ...item, type: 'web' }))]
+      : webUpdates.map((item) => ({ ...item, type: 'web' }));
+    for (const item of seeded) {
+      appendLog({ ts: new Date().toISOString(), app: item.app.id, name: item.app.name_ar, version: item.version, seeded: true, web: item.type === 'web' });
+      done.add(`${item.app.id}@${item.version}`);
+    }
+    console.log(`[seed${o['seed-web'] && !o.seed ? '-web' : ''}] ${seeded.length} تحديث`);
+    if (o.seed || o['seed-web']) {
+      if (o.seed) return;
+      webUpdates.length = 0;
+    }
+  }
 
-  for (const item of all) {
-    if (item.type === 'web') {
-      const w = item.value;
-      const text = [
-        `🆕 ${w.app.name_ar}`,
-        '━━━━━━━━━━━━━━',
-        'اتحدّثت الصفحة؛ افتح الرابط عشان تشوف آخر التعديلات.',
-        `تحميل: ${w.app.links.web}`,
-        '━━━━━━━━━━━━━━',
-        'من إنشاء حمدي خالد · تحديثات كل البرامج',
-      ].map((l) => '\u200F' + l).join('\n');
-      if (o['dry-run']) { console.log('-----'); console.log(text); console.log(`[زرار] 🌐 افتح الصفحة → ${w.app.links.web}`); continue; }
-      if (o.seed) { appendLog({ ts: new Date().toISOString(), app: w.app.id, name: w.app.name_ar, version: w.version, seeded: true, web: true }); done.add(`${w.app.id}@${w.version}`); continue; }
+  const items = latestPerProgram([
+    ...found.map((f) => ({
+      type: 'release', app: f.app, version: f.version, release: f.release,
+      at: f.release.published_at, note: bulletsFrom(f.release.body)[0] || 'إصدار جديد.',
+    })),
+    ...webUpdates.map((w) => ({
+      type: 'web', app: w.app, version: w.version, commit: w.commit,
+      at: w.commit.commit?.author?.date || w.commit.commit?.committer?.date || '',
+      note: w.commit.commit?.message?.split('\n')[0] || 'تحديث للصفحة.',
+    })),
+  ]);
+  const now = new Date();
+  const weekly = weeklyState(now, reg.weekly || {});
+  const ledger = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((line) => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter(Boolean) : [];
+  const weeklyRunExists = ledger.some((entry) => ['weekly-check', 'weekly-digest'].includes(entry.type) && entry.date === weekly.date);
+  const chat = o.chat || reg.channel.chat_id || reg.channel.username;
+
+  if (o['dry-run']) {
+    console.log(`[weekly] ${weekly.due ? 'موعد الملخص' : 'لسه مش موعد الملخص'} · ${weekly.date} · ${items.length} تحديث غير منشور`);
+    if (items.length) { console.log('-----'); console.log(buildWeeklyDigest(items, now, reg.weekly || {})); }
+    else console.log('[weekly] لا توجد تحديثات غير منشورة');
+    return;
+  }
+
+  if (weekly.due && !weeklyRunExists) {
+    if (items.length) {
+      if (!o['token-file']) throw new Error('مفيش توكن: --token-file');
       const token = fs.readFileSync(o['token-file'], 'utf8').trim();
-      const chat = o.chat || reg.channel.chat_id || reg.channel.username;
-      const sent = await send(token, chat, text, { text: '🌐 افتح الصفحة', url: w.app.links.web });
-      appendLog({ ts: new Date().toISOString(), app: w.app.id, name: w.app.name_ar, version: w.version, chat: String(chat), message_id: sent.message_id, auto: true, web: true });
-      done.add(`${w.app.id}@${w.version}`);
-      console.log(`[sent] ${w.app.id} ${w.version} → ${chat} (${sent.message_id})`);
-      continue;
+      if (!token) throw new Error('ملف التوكن فاضي');
+      const text = buildWeeklyDigest(items, now, reg.weekly || {});
+      const sent = await send(token, chat, text);
+      const rows = [
+        { ts: new Date().toISOString(), type: 'weekly-digest', date: weekly.date, chat: String(chat), message_id: sent.message_id, programs: items.map((item) => `${item.app.id}@${item.version}`) },
+        ...items.map((item) => ({ ts: new Date().toISOString(), app: item.app.id, name: item.app.name_ar, version: item.version, chat: String(chat), message_id: sent.message_id, weekly: true, web: item.type === 'web' })),
+      ];
+      fs.appendFileSync(LOG, rows.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+      console.log(`[weekly] اتنشر ملخص ${weekly.date} · ${items.length} برنامج · ${chat} (${sent.message_id})`);
+    } else {
+      appendLog({ ts: new Date().toISOString(), type: 'weekly-check', date: weekly.date, empty: true });
+      console.log(`[weekly] مفيش تحديثات جديدة يوم ${weekly.date}`);
     }
-    const f = item.value;
-    const body = bulletsFrom(f.release.body);
-    const summary = body.slice(0, 4);
-    const assetName = f.release.assets[0].name.toLowerCase();
-    const platform = /\.apk$/i.test(assetName) ? 'أندرويد' : /\.(zip|exe|7z|msi)$/i.test(assetName) ? 'ويندوز' : 'الملف المرفق';
-    const otherPlatform = platform === 'ويندوز' ? (f.app.id === 'sarab' ? 'النسخة متاحة لويندوز فقط هنا؛ أندرويد له إصدار منفصل.' : 'مفيش نسخة أندرويد في الإصدار ده حتى الآن.') : platform === 'أندرويد' ? (f.app.id === 'sarab-android' ? 'نسخة ويندوز منفصلة، وأحدثها موجودة كرابط مستقل.' : 'مفيش نسخة ويندوز في الإصدار ده حتى الآن.') : '';
-    const lines = [
-      `🆕 <b>${esc(f.app.name_ar)}</b>`,
-      `🔖 نسخة ${platform} <b>${esc(f.version)}</b> · ${new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(f.release.published_at))}`,
-      otherPlatform,
-      '━━━━━━━━━━━━━━',
-    ];
-    if (summary.length) { lines.push('<b>الجديد في النسخة دي:</b>'); summary.forEach((b) => lines.push(`• ${esc(b)}`)); }
-    lines.push('━━━━━━━━━━━━━━');
-    lines.push(`<b>التحميل:</b> ${f.release.assets[0].browser_download_url}`);
-    lines.push('من إنشاء حمدي خالد · تحديثات كل البرامج');
-    const text = lines.map((l) => '\u200F' + l).join('\n');
+  } else if (weekly.due && weeklyRunExists) {
+    console.log(`[weekly] اتراجع ملخص ${weekly.date} بالفعل`);
+  } else {
+    console.log(`[weekly] ${items.length} تحديث محفوظ للملخص الأسبوعي القادم`);
+  }
 
-    if (o.seed) {
-      appendLog({ ts: new Date().toISOString(), app: f.app.id, name: f.app.name_ar, version: f.version, seeded: true });
-      done.add(`${f.app.id}@${f.version}`);
-      console.log(`[seed] ${f.app.id}@${f.version}`);
-      continue;
-    }
-    if (o['dry-run']) { console.log('-----'); console.log(text); console.log(`[زرار] ⬇️ نزّل النسخة (${platform}) → ${f.release.assets[0].browser_download_url}`); continue; }
-    const token = fs.readFileSync(o['token-file'], 'utf8').trim();
-    const chat = o.chat || reg.channel.chat_id || reg.channel.username;
-    const sent = await send(token, chat, text, { text: `⬇️ نزّل النسخة (${platform})`, url: f.release.assets[0].browser_download_url });
-    appendLog({ ts: new Date().toISOString(), app: f.app.id, name: f.app.name_ar, version: f.version, chat: String(chat), message_id: sent.message_id, auto: true });
-    done.add(`${f.app.id}@${f.version}`);
-    console.log(`[sent] ${f.app.id}@${f.version} → ${chat} (${sent.message_id})`);
+  try {
+    const daily = await runDaily({ tokenFile: o['token-file'], chat });
+    if (daily.status === 'posted') console.log(`[daily] ${daily.item.work.title} — ${daily.item.chapter} → ${daily.chat} (${daily.message_id})`);
+    else console.log(`[daily] ${daily.status}`);
+  } catch (e) {
+    console.error(`[daily] فشل: ${e.message}`);
   }
 }
 
