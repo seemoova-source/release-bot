@@ -314,6 +314,44 @@
       },
       "group": "apps",
       "blurb": "نسخة أندرويد محدثة مع إضافات القرآن."
+    },
+    {
+      "id": "maqam-al-harf",
+      "name_ar": "مقام الحرف",
+      "kind": "app",
+      "platforms": [
+        "android",
+        "windows",
+        "web"
+      ],
+      "version": "1.0.5",
+      "repo": "seemoova-source/maqam-al-harf",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/maqam-al-harf/",
+        "releases": "https://github.com/seemoova-source/maqam-al-harf/releases"
+      },
+      "group": "apps",
+      "blurb": "مكتبة جديدة في قاعة فخمة بأرضية هولوجرام، مع راوي وبحث في الروايات."
+    },
+    {
+      "id": "nasij-al-huroof",
+      "name_ar": "ناسج الحروف",
+      "kind": "app",
+      "platforms": [
+        "android",
+        "windows",
+        "web"
+      ],
+      "version": "1.0",
+      "repo": "seemoova-source/nasij-al-huroof",
+      "tag_prefix": "v",
+      "links": {
+        "web": "https://seemoova-source.github.io/nasij-al-huroof/",
+        "releases": "https://github.com/seemoova-source/nasij-al-huroof/releases"
+      },
+      "group": "apps",
+      "blurb": "برنامج كتابة مستقل بتسعة أنواع كتابة، ريشة بتكتب مع كل حرف، حفظ تلقائي، وتصدير Word وPDF."
     }
   ],
   "daily": {
