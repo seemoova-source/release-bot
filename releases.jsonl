@@ -173,3 +173,5 @@
 {"ts":"2026-12-17T20:03:38.769Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:849713b2a38b20e06badd8ee13c1d7d9e941ff73","chat":"-1005969620124","message_id":92,"auto":true,"web":true}
 {"ts":"2026-12-17T22:18:27.743Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:89d39c31d8e3dfc956719f3b1ef885038480bc8f","chat":"-1005969620124","message_id":95,"auto":true,"web":true}
 {"ts":"2026-12-18T06:33:28.550Z","app":"sarab-android","name":"سَراب أندرويد","version":"1.7.90","chat":"-1005969620124","message_id":96,"auto":true}
+{"ts":"2026-12-18T06:48:29.033Z","app":"sarab","name":"سَراب","version":"1.7.90","chat":"-1005969620124","message_id":97,"auto":true}
+{"ts":"2026-12-18T06:48:29.653Z","app":"siraj-web","name":"موقع المكتبة (الواجهة)","version":"web:139c1660c87a1422be329e9afc29f8fb9712bc22","chat":"-1005969620124","message_id":98,"auto":true,"web":true}
