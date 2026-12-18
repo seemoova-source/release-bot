@@ -6,7 +6,7 @@
  *   node sync.mjs --token-file /path     # ينشر الملخص يوم الجمعة بعد 20:00 بتوقيت القاهرة
  *   node sync.mjs --seed                 # يسجّل أحدث الإصدارات والصفحات كمُعلنة (بدون إرسال)
  *   node sync.mjs --since 2026-12-14     # يضيّق فحص الإصدارات من التاريخ ده
- *   node sync.mjs --exclude-app <id>     # يستثني تطبيقًا من فحص الإصدار وتحديث الصفحة
+ *   node sync.mjs --exclude-app <id>     # يستثني من المزامنة الفردية، لا من الملخص الأسبوعي
  *
  * يسجّل المنشورات في releases.jsonl، عشان ما يكررش نفس الإصدار أو الملخص.
  */
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runDaily } from './daily.mjs';
-import { buildWeeklyDigest, latestPerProgram, weeklyState } from './weekly.mjs';
+import { buildWeeklyDigest, latestPerProgram, releaseAppsForWeeklyDigest, weeklyState } from './weekly.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APPS = path.join(HERE, 'apps.json');
@@ -97,12 +97,13 @@ async function main() {
   const reg = JSON.parse(fs.readFileSync(APPS, 'utf8'));
   if (o['gh-token-file']) GH_TOKEN = fs.readFileSync(o['gh-token-file'], 'utf8').trim();
   const done = postedKeys();
-  const excludedApps = new Set(o['exclude-app']);
-  if (o['dry-run'] && excludedApps.size) console.log(`[dry-run] app exclusions: ${[...excludedApps].join(', ')}`);
+  const syncExcludedApps = new Set(o['exclude-app']);
+  if (o['dry-run'] && syncExcludedApps.size) console.log(`[dry-run] weekly digest includes sync-excluded apps: ${[...syncExcludedApps].join(', ')}`);
   const since = o.since ? new Date(o.since + 'T00:00:00Z') : null;
-  const trackedApps = reg.apps.filter((a) => a.kind === 'app' && a.repo && a.tag_prefix != null && !excludedApps.has(a.id));
+  // SYNC_EXCLUDED_APPS applies to individual automatic sync posts, not this weekly digest.
+  const trackedApps = releaseAppsForWeeklyDigest(reg.apps);
   const androidApp = { id: 'sarab-android', name_ar: 'سَراب', kind: 'app', repo: 'seemoova-source/siraj-reading', tag_prefix: 'sarrab-android-v' };
-  const scanApps = [...trackedApps, ...(excludedApps.has(androidApp.id) ? [] : [androidApp])];
+  const scanApps = [...trackedApps, ...(trackedApps.some((app) => app.id === androidApp.id) ? [] : [androidApp])];
   const repos = [...new Set(scanApps.map((a) => a.repo))];
   const found = [];
 
@@ -126,7 +127,7 @@ async function main() {
   const githubErrorsAfterReleases = GH_ERRORS.length;
   if (githubErrorsAfterReleases) throw new Error(`فشل فحص GitHub في ${githubErrorsAfterReleases} مستودع؛ لم يُنشر شيء لتجنب اعتبار الفحص الجزئي سليمًا.`);
 
-  const webApps = reg.apps.filter((a) => a.kind === 'web' && a.repo && a.links?.web && !excludedApps.has(a.id));
+  const webApps = reg.apps.filter((a) => a.kind === 'web' && a.repo && a.links?.web);
   const pageSuccesses = new Set([
     'f02485b683f99f7d36196310a3db6efdeeda5f4c',
     '3b2c9addc21ecb49671e608b194d6222d61e7b66',

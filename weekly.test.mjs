@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildWeeklyDigest, hasWeeklyDigestForDate, latestPerProgram, weeklyState,
+  buildWeeklyDigest, hasWeeklyDigestForDate, latestPerProgram, releaseAppsForWeeklyDigest, weeklyState,
 } from './weekly.mjs';
 
 const config = { day: 'Friday', slot: '20:00', timezone: 'Africa/Cairo', first_date: '2026-12-25' };
@@ -13,16 +13,25 @@ test('weekly schedule waits until the configured first Friday and slot in Cairo'
   assert.equal(weeklyState(new Date('2026-12-26T18:30:00Z'), config).due, false);
 });
 
+test('weekly release scan includes apps excluded from automatic sync', () => {
+  const maqam = { id: 'maqam-al-harf', kind: 'app', repo: 'seemoova-source/maqam-al-harf', tag_prefix: 'v' };
+  const sarabVoice = { id: 'sarab-voice', kind: 'app', repo: 'seemoova-source/sarab-voice', tag_prefix: '' };
+  const unrelated = { id: 'page', kind: 'web', repo: 'seemoova-source/page', tag_prefix: '' };
+  const syncExcludedApps = new Set(['maqam-al-harf']);
+  assert(syncExcludedApps.has(maqam.id));
+  assert.deepEqual(releaseAppsForWeeklyDigest([maqam, sarabVoice, unrelated]), [maqam, sarabVoice]);
+});
+
 test('digest ledger marker is specific to the date and digest type', () => {
   assert.equal(hasWeeklyDigestForDate([{ type: 'weekly-check', date: '2026-12-25' }], '2026-12-25'), false);
   assert.equal(hasWeeklyDigestForDate([{ type: 'weekly-digest', date: '2026-12-25' }], '2026-12-25'), true);
   assert.equal(hasWeeklyDigestForDate([{ type: 'weekly-digest', date: '2026-12-25' }], '2027-01-01'), false);
 });
 
-test('latestPerProgram keeps the newest unposted item per app', () => {
-  const app = { id: 'a', name_ar: 'برنامج أ' };
-  const older = { app, version: '1.0', at: '2026-12-20T00:00:00Z' };
-  const newer = { app, version: '1.1', at: '2026-12-24T00:00:00Z' };
+test('latestPerProgram keeps Maqam 1.0.13 instead of an older release', () => {
+  const app = { id: 'maqam-al-harf', name_ar: 'مقام الحرف' };
+  const older = { app, version: '1.0.12', at: '2026-12-18T13:12:00Z' };
+  const newer = { app, version: '1.0.13', at: '2026-12-18T13:36:00Z' };
   assert.deepEqual(latestPerProgram([older, newer]), [newer]);
 });
 

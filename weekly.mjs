@@ -36,6 +36,11 @@ export function weeklyState(now = new Date(), config = {}) {
   };
 }
 
+export function releaseAppsForWeeklyDigest(apps) {
+  // Weekly release targets come from the registry, never the automatic-sync exclusion list.
+  return apps.filter((app) => app.kind === 'app' && app.repo && app.tag_prefix != null);
+}
+
 export function hasWeeklyDigestForDate(entries, date) {
   return entries.some((entry) => entry?.type === 'weekly-digest' && entry.date === date);
 }
