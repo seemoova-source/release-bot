@@ -1,0 +1,84 @@
+name: album
+
+# نشر ألبوم صور على قناة المتحف (@mehwarapp) مع كابشن واحد.
+# التشغيل: Actions ← album ← Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chat:
+        description: "القناة"
+        required: true
+        default: "@mehwarapp"
+      caption:
+        description: "ملف الكابشن في مجلد posts (من غير الامتداد)"
+        required: true
+        default: "mihwar.album"
+      images:
+        description: "مسارات الصور في الريبو، مفصولة بفاصلة"
+        required: true
+        default: "posts/mihwar-01-live.png,posts/mihwar-02-win-cats.png,posts/mihwar-03-win-theme-neon.png,posts/mihwar-04-win-label-light.png,posts/mihwar-05-sim-settings.png,posts/mihwar-06-sim-20themes.png,posts/mihwar-07-sim-labels.png"
+      pin:
+        description: "تثبيت الألبوم (yes / no)"
+        required: false
+        default: "no"
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: التوكن في ملف مؤقت
+        run: |
+          umask 077
+          printf '%s' "${{ secrets.TELEGRAM_BOT_TOKEN }}" > /tmp/tg
+          test -s /tmp/tg || { echo "::error::سر TELEGRAM_BOT_TOKEN فاضي"; exit 1; }
+
+      - name: الألبوم
+        run: |
+          TOK="$(cat /tmp/tg)"
+          CH="${{ inputs.chat }}"
+          CAP="posts/${{ inputs.caption }}.html"
+          [ -f "$CAP" ] || { echo "::error::مفيش ملف $CAP"; exit 1; }
+          IFS=',' read -ra ARR <<< "${{ inputs.images }}"
+          MEDIA="[]"; ARGS=(); i=0
+          for f in "${ARR[@]}"; do
+            f="$(echo "$f" | xargs)"
+            [ -f "$f" ] || { echo "::error::مفيش صورة $f"; exit 1; }
+            i=$((i+1))
+            MEDIA=$(printf '%s' "$MEDIA" | jq -c --arg m "attach://$i" '. + [{type:"photo",media:$m}]')
+            ARGS+=(-F "$i=@$f")
+          done
+          MEDIA=$(printf '%s' "$MEDIA" | jq -c --arg c "$(cat "$CAP")" '.[0].caption=$c | .[0].parse_mode="HTML"')
+          echo "عدد الصور: $i"
+          curl -sS -X POST "https://api.telegram.org/bot$TOK/sendMediaGroup" \
+            -F "chat_id=$CH" -F "media=$MEDIA" "${ARGS[@]}" -o /tmp/res.json -w "http=%{http_code}\n" || true
+          echo "--- رد تيليجرام ---"; cat /tmp/res.json; echo
+          OK=$(jq -r '.ok // false' /tmp/res.json 2>/dev/null || echo false)
+          if [ "$OK" != "true" ]; then
+            echo "::error::تيليجرام رفض: $(jq -r '.description // "رد مش JSON"' /tmp/res.json)"
+            exit 1
+          fi
+          MID=$(jq -r '.result[0].message_id' /tmp/res.json)
+          UNAME=$(jq -r '.result[0].chat.username // "c"' /tmp/res.json)
+          echo "تم، message_id=$MID"
+          echo "لينك الألبوم: https://t.me/$UNAME/$MID"
+          echo "$MID" > /tmp/mid
+
+      - name: التثبيت
+        if: ${{ inputs.pin == 'yes' }}
+        run: |
+          TOK="$(cat /tmp/tg)"; MID=$(cat /tmp/mid)
+          curl -sS -X POST "https://api.telegram.org/bot$TOK/pinChatMessage" \
+            --data-urlencode "chat_id=${{ inputs.chat }}" --data-urlencode "message_id=$MID" \
+            --data-urlencode "disable_notification=true" -o /tmp/pin.json -w "http=%{http_code}\n" || true
+          cat /tmp/pin.json; echo
+
+      - name: مسح التوكن
+        if: always()
+        run: rm -f /tmp/tg
