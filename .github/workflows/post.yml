@@ -15,6 +15,14 @@ on:
         description: "القناة"
         required: true
         default: "@mehwarapp"
+      pin:
+        description: "تثبيت البوست بعد النشر (yes / no)"
+        required: false
+        default: "yes"
+      edit:
+        description: "message_id لبوسط قديم لتعديله بدل نشر بوست جديد (اتركه فاضي للنشر)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -36,20 +44,29 @@ jobs:
         run: |
           P="posts/${{ inputs.post }}"
           CH="${{ inputs.chat }}"
+          EDIT="${{ inputs.edit }}"
           TOK="$(cat /tmp/tg)"
           if [ ! -f "$P.html" ]; then echo "::error::مفيش ملف $P.html"; exit 1; fi
-          IMG="$P.jpg"; [ -f "$IMG" ] || IMG="${{ inputs.post }}.jpg"
-          if [ -f "$IMG" ]; then
-            echo "نشر صورة + كابشن إلى $CH"
-            curl -sS -X POST "https://api.telegram.org/bot$TOK/sendPhoto" \
-              -F "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" \
-              -o /tmp/res.json -w "http=%{http_code}\n" || true
+          if [ -n "$EDIT" ]; then
+            echo "تعديل البوست $EDIT في $CH"
+            curl -sS -X POST "https://api.telegram.org/bot$TOK/editMessageText" \
+              --data-urlencode "chat_id=$CH" --data-urlencode "message_id=$EDIT" \
+              --data-urlencode "parse_mode=HTML" --data-urlencode "disable_web_page_preview=true" \
+              --data-urlencode "text@$P.html" -o /tmp/res.json -w "http=%{http_code}\n" || true
           else
-            echo "نشر نص إلى $CH"
-            curl -sS -X POST "https://api.telegram.org/bot$TOK/sendMessage" \
-              --data-urlencode "chat_id=$CH" --data-urlencode "parse_mode=HTML" \
-              --data-urlencode "disable_web_page_preview=true" --data-urlencode "text@$P.html" \
-              -o /tmp/res.json -w "http=%{http_code}\n" || true
+            IMG="$P.jpg"; [ -f "$IMG" ] || IMG="${{ inputs.post }}.jpg"
+            if [ -f "$IMG" ]; then
+              echo "نشر صورة + كابشن إلى $CH"
+              curl -sS -X POST "https://api.telegram.org/bot$TOK/sendPhoto" \
+                -F "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" \
+                -o /tmp/res.json -w "http=%{http_code}\n" || true
+            else
+              echo "نشر نص إلى $CH"
+              curl -sS -X POST "https://api.telegram.org/bot$TOK/sendMessage" \
+                --data-urlencode "chat_id=$CH" --data-urlencode "parse_mode=HTML" \
+                --data-urlencode "disable_web_page_preview=true" --data-urlencode "text@$P.html" \
+                -o /tmp/res.json -w "http=%{http_code}\n" || true
+            fi
           fi
           echo "--- رد تيليجرام ---"
           cat /tmp/res.json || true
@@ -62,8 +79,22 @@ jobs:
           fi
           MID=$(jq -r '.result.message_id' /tmp/res.json)
           UNAME=$(jq -r '.result.chat.username // "c"' /tmp/res.json)
-          echo "تم — message_id=$MID"
+          echo "$MID" > /tmp/mid
+          echo "تم، message_id=$MID"
           echo "لينك البوست: https://t.me/$UNAME/$MID"
+
+      - name: التثبيت
+        run: |
+          if [ "${{ inputs.pin }}" != "yes" ]; then echo "من غير تثبيت"; exit 0; fi
+          CH="${{ inputs.chat }}"
+          MID=$(cat /tmp/mid 2>/dev/null || echo "")
+          [ -n "$MID" ] || { echo "::error::مفيش message_id"; exit 1; }
+          TOK="$(cat /tmp/tg)"
+          curl -sS -X POST "https://api.telegram.org/bot$TOK/pinChatMessage" \
+            --data-urlencode "chat_id=$CH" --data-urlencode "message_id=$MID" \
+            --data-urlencode "disable_notification=true" -o /tmp/pin.json -w "http=%{http_code}\n" || true
+          cat /tmp/pin.json; echo
+          jq -e '.ok == true' /tmp/pin.json > /dev/null || { echo "::error::التثبيت فشل: $(jq -r '.description // "?"' /tmp/pin.json)"; exit 1; }
 
       - name: مسح التوكن
         if: always()
