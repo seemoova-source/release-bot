@@ -1,0 +1,67 @@
+name: post
+
+# نشر بوست على قناة المتحف (@mehwarapp).
+# البوست = ملفان في مجلد posts: اسم.html (نص البوست بصيغة HTML) واسم.jpg (صورة اختيارية).
+# تشغيل: Actions ← post ← Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "اسم البوست في مجلد posts (من غير الامتداد)"
+        required: true
+        default: "welcome"
+      chat:
+        description: "القناة"
+        required: true
+        default: "@mehwarapp"
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: التوكن في ملف مؤقت
+        run: |
+          umask 077
+          printf '%s' "${{ secrets.TELEGRAM_BOT_TOKEN }}" > /tmp/tg
+          test -s /tmp/tg || { echo "::error::سر TELEGRAM_BOT_TOKEN فاضي أو مش متسجل"; exit 1; }
+
+      - name: النشر
+        run: |
+          set -euo pipefail
+          P="posts/${{ inputs.post }}"
+          CH="${{ inputs.chat }}"
+          TOK="$(cat /tmp/tg)"
+          test -f "$P.html" || { echo "::error::مفيش ملف $P.html"; exit 1; }
+          IMG="$P.jpg"; [ -f "$IMG" ] || IMG="${{ inputs.post }}.jpg"
+          if [ -f "$IMG" ]; then
+            echo "نشر صورة + كابشن إلى $CH"
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot$TOK/sendPhoto" \
+              -F "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" | tee /tmp/res.json
+          else
+            echo "نشر نص إلى $CH"
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot$TOK/sendMessage" \
+              --data-urlencode "chat_id=$CH" --data-urlencode "parse_mode=HTML" \
+              --data-urlencode "disable_web_page_preview=true" --data-urlencode "text@$P.html" | tee /tmp/res.json
+          fi
+          echo
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/res.json'))
+          if not d.get('ok'):
+              print('::error::تيليجرام رفض:', d.get('description'))
+              raise SystemExit(1)
+          r = d['result']
+          print('تم — message_id:', r.get('message_id'), '| chat:', r.get('chat', {}).get('username') or r.get('chat', {}).get('id'))
+          print('لينك البوست: https://t.me/' + (r.get('chat', {}).get('username') or 'c') + '/' + str(r.get('message_id')))
+          PY
+
+      - name: مسح التوكن
+        if: always()
+        run: rm -f /tmp/tg
