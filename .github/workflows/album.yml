@@ -57,7 +57,7 @@ jobs:
           MEDIA=$(printf '%s' "$MEDIA" | jq -c --arg c "$(cat "$CAP")" '.[0].caption=$c | .[0].parse_mode="HTML"')
           echo "عدد الصور: $i"
           curl -sS -X POST "https://api.telegram.org/bot$TOK/sendMediaGroup" \
-            -F "chat_id=$CH" -F "media=$MEDIA" "${ARGS[@]}" -o /tmp/res.json -w "http=%{http_code}\n" || true
+            --form-string "chat_id=$CH" --form-string "media=$MEDIA" "${ARGS[@]}" -o /tmp/res.json -w "http=%{http_code}\n" || true
           echo "--- رد تيليجرام ---"; cat /tmp/res.json; echo
           OK=$(jq -r '.ok // false' /tmp/res.json 2>/dev/null || echo false)
           if [ "$OK" != "true" ]; then

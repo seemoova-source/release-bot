@@ -23,6 +23,10 @@ on:
         description: "message_id لبوسط قديم لتعديله بدل نشر بوست جديد (اتركه فاضي للنشر)"
         required: false
         default: ""
+      delete:
+        description: "message_id لبوست عايز تمسحه (لو مليان، مفيش نشر خالص)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -40,7 +44,20 @@ jobs:
           printf '%s' "${{ secrets.TELEGRAM_BOT_TOKEN }}" > /tmp/tg
           test -s /tmp/tg || { echo "::error::سر TELEGRAM_BOT_TOKEN فاضي أو مش متسجل"; exit 1; }
 
+      - name: المسح
+        if: ${{ inputs.delete != '' }}
+        run: |
+          TOK="$(cat /tmp/tg)"
+          curl -sS -X POST "https://api.telegram.org/bot$TOK/deleteMessage" \
+            --data-urlencode "chat_id=${{ inputs.chat }}" \
+            --data-urlencode "message_id=${{ inputs.delete }}" \
+            -o /tmp/del.json -w "http=%{http_code}\n" || true
+          echo "--- رد تيليجرام ---"; cat /tmp/del.json; echo
+          jq -e '.ok == true' /tmp/del.json > /dev/null || { echo "::error::المسح فشل: $(jq -r '.description // "?"' /tmp/del.json)"; exit 1; }
+          echo "اتمسح: ${{ inputs.delete }}"
+
       - name: النشر
+        if: ${{ inputs.delete == '' }}
         run: |
           P="posts/${{ inputs.post }}"
           CH="${{ inputs.chat }}"
@@ -58,7 +75,7 @@ jobs:
             if [ -f "$IMG" ]; then
               echo "نشر صورة + كابشن إلى $CH"
               curl -sS -X POST "https://api.telegram.org/bot$TOK/sendPhoto" \
-                -F "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" \
+                --form-string "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" \
                 -o /tmp/res.json -w "http=%{http_code}\n" || true
             else
               echo "نشر نص إلى $CH"
@@ -84,6 +101,7 @@ jobs:
           echo "لينك البوست: https://t.me/$UNAME/$MID"
 
       - name: التثبيت
+        if: ${{ inputs.delete == '' }}
         run: |
           if [ "${{ inputs.pin }}" != "yes" ]; then echo "من غير تثبيت"; exit 0; fi
           CH="${{ inputs.chat }}"
