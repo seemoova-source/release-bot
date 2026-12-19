@@ -34,33 +34,36 @@ jobs:
 
       - name: النشر
         run: |
-          set -euo pipefail
           P="posts/${{ inputs.post }}"
           CH="${{ inputs.chat }}"
           TOK="$(cat /tmp/tg)"
-          test -f "$P.html" || { echo "::error::مفيش ملف $P.html"; exit 1; }
+          if [ ! -f "$P.html" ]; then echo "::error::مفيش ملف $P.html"; exit 1; fi
           IMG="$P.jpg"; [ -f "$IMG" ] || IMG="${{ inputs.post }}.jpg"
           if [ -f "$IMG" ]; then
             echo "نشر صورة + كابشن إلى $CH"
-            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot$TOK/sendPhoto" \
-              -F "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" | tee /tmp/res.json
+            curl -sS -X POST "https://api.telegram.org/bot$TOK/sendPhoto" \
+              -F "chat_id=$CH" -F "photo=@$IMG" -F "parse_mode=HTML" -F "caption=<$P.html" \
+              -o /tmp/res.json -w "http=%{http_code}\n" || true
           else
             echo "نشر نص إلى $CH"
-            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot$TOK/sendMessage" \
+            curl -sS -X POST "https://api.telegram.org/bot$TOK/sendMessage" \
               --data-urlencode "chat_id=$CH" --data-urlencode "parse_mode=HTML" \
-              --data-urlencode "disable_web_page_preview=true" --data-urlencode "text@$P.html" | tee /tmp/res.json
+              --data-urlencode "disable_web_page_preview=true" --data-urlencode "text@$P.html" \
+              -o /tmp/res.json -w "http=%{http_code}\n" || true
           fi
+          echo "--- رد تيليجرام ---"
+          cat /tmp/res.json || true
           echo
-          python3 - <<'PY'
-          import json
-          d = json.load(open('/tmp/res.json'))
-          if not d.get('ok'):
-              print('::error::تيليجرام رفض:', d.get('description'))
-              raise SystemExit(1)
-          r = d['result']
-          print('تم — message_id:', r.get('message_id'), '| chat:', r.get('chat', {}).get('username') or r.get('chat', {}).get('id'))
-          print('لينك البوست: https://t.me/' + (r.get('chat', {}).get('username') or 'c') + '/' + str(r.get('message_id')))
-          PY
+          OK=$(jq -r '.ok // false' /tmp/res.json 2>/dev/null || echo false)
+          if [ "$OK" != "true" ]; then
+            DESC=$(jq -r '.description // "رد مش JSON"' /tmp/res.json 2>/dev/null || echo "رد مش JSON")
+            echo "::error::تيليجرام رفض: $DESC"
+            exit 1
+          fi
+          MID=$(jq -r '.result.message_id' /tmp/res.json)
+          UNAME=$(jq -r '.result.chat.username // "c"' /tmp/res.json)
+          echo "تم — message_id=$MID"
+          echo "لينك البوست: https://t.me/$UNAME/$MID"
 
       - name: مسح التوكن
         if: always()
