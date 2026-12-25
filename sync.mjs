@@ -251,7 +251,7 @@ async function main() {
   }
 
   try {
-    const daily = await runDaily({ tokenFile: o['token-file'], chat });
+    const daily = await runDaily({ tokenFile: o['token-file'] });
     if (daily.status === 'posted') console.log(`[daily] ${daily.item.work.title} — ${daily.item.chapter} → ${daily.chat} (${daily.message_id})`);
     else console.log(`[daily] ${daily.status}`);
   } catch (e) {
