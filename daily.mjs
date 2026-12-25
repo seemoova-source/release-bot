@@ -194,7 +194,7 @@ export async function runDaily(o = {}) {
   const cfg = reg.daily || {};
   const slot = cfg.slot || '20:00';
   const libraryUrl = cfg.library_url || 'https://seemoova-source.github.io/siraj-web/reading/';
-  const chat = o.chat || reg.channel.chat_id || reg.channel.username;
+  const chat = o.chat || cfg.chat_id || reg.channel.chat_id || reg.channel.username;
   const now = cairoNow();
   const ledger = readLedger();
   const today = ledger.find((e) => e.date === now.date);
