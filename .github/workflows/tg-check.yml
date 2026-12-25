@@ -1,42 +1,67 @@
-name: tg-check
+name: daily-now
 
-# فحص مؤقت (بيتشال بعد الفحص): هل بوت النشر عضو/أدمن في قناة الروايات؟
-# بيطبع getMe وgetChat وgetChatMember للقناتين، من غير ما يبعت أي رسالة.
+# تشغيل يدوي فقط (workflow_dispatch): يتأكد إن البوت أدمن بنشر في قناة الروايات،
+# وبعدين ينشر بوست اليوم على @seemoova_novels ويحفظ السجل.
+# ملف مؤقت بيتشال بعد الاستخدام.
 
 on:
-  push:
-    paths:
-      - ".github/workflows/tg-check.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  check:
+  post:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: التوكن في ملف مؤقت
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: التوكنات في ملفات مؤقتة
         run: |
           umask 077
-          printf '%s' "${{ secrets.TELEGRAM_BOT_TOKEN }}" > /tmp/tg
-          test -s /tmp/tg || { echo "::error::سر TELEGRAM_BOT_TOKEN فاضي"; exit 1; }
+          printf '%s' "${{ secrets.TELEGRAM_BOT_TOKEN }}" > /tmp/tg-token
+          printf '%s' "${{ github.token }}" > /tmp/gh-token
+          test -s /tmp/tg-token || { echo "::error::سر TELEGRAM_BOT_TOKEN فاضي"; exit 1; }
 
-      - name: فحص العضوية
+      - name: البوت أدمن في قناة الروايات؟
         run: |
-          TOK="$(cat /tmp/tg)"
-          echo "--- getMe"
-          ME=$(curl -sS "https://api.telegram.org/bot$TOK/getMe")
-          echo "$ME" | jq -c '{ok, id:.result.id, username:.result.username}'
-          ID=$(echo "$ME" | jq -r '.result.id')
-          for CH in @seemoova_novels @hamdiapps; do
-            echo "--- getChat $CH"
-            curl -sS "https://api.telegram.org/bot$TOK/getChat?chat_id=$CH" | jq -c '{ok, id:.result.id, title:.result.title, username:.result.username, type:.result.type, description}'
-            echo "--- getChatMember $CH"
-            curl -sS "https://api.telegram.org/bot$TOK/getChatMember?chat_id=$CH&user_id=$ID" | jq -c '{ok, status:.result.status, can_post:.result.can_post_messages, can_edit:.result.can_edit_messages, description}'
-          done
+          TOK="$(cat /tmp/tg-token)"
+          ID=$(curl -sS "https://api.telegram.org/bot$TOK/getMe" | jq -r '.result.id')
+          echo "bot_id=$ID"
+          M=$(curl -sS "https://api.telegram.org/bot$TOK/getChatMember?chat_id=@seemoova_novels&user_id=$ID")
+          echo "$M" | jq -c '{ok, status:.result.status, can_post:.result.can_post_messages, description}'
+          STATUS=$(echo "$M" | jq -r '.result.status // "none"')
+          CANPOST=$(echo "$M" | jq -r '.result.can_post_messages // false')
+          echo "status=$STATUS can_post=$CANPOST"
+          if [ "$STATUS" != "administrator" ] || [ "$CANPOST" != "true" ]; then
+            echo "::error::البوت مش أدمن بصلاحية نشر في قناة الروايات"
+            exit 1
+          fi
 
-      - name: مسح التوكن
+      - name: البوست اليومي على قناة الروايات
+        run: node daily.mjs --force --token-file /tmp/tg-token
+
+      - name: حفظ سجل البوست
         if: always()
-        run: rm -f /tmp/tg
+        run: |
+          set -euo pipefail
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          if [ -z "$(git status --porcelain -- daily.jsonl)" ]; then echo "مفيش تغيير في daily.jsonl"; exit 0; fi
+          git add daily.jsonl
+          git commit -m "daily: بوست قناة الروايات $(date -u +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --quiet origin main
+            if git push --quiet origin HEAD:main; then echo "السجل اتحفظ (محاولة $i)"; exit 0; fi
+            sleep 3
+          done
+          echo "::error::فشل حفظ السجل"; exit 1
+
+      - name: مسح التوكنات
+        if: always()
+        run: rm -f /tmp/tg-token /tmp/gh-token
