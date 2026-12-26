@@ -358,13 +358,14 @@
     "slot": "20:00",
     "timezone": "Africa/Cairo",
     "library_url": "https://seemoova-source.github.io/siraj-web/reading/",
-    "chat_id": "@seemoova_novels",
+    "chat_id": "452861563",
     "channel_title": "سيموفا | حكاية نوح والهدهد"
   },
   "weekly": {
     "day": "Friday",
     "slot": "20:00",
     "timezone": "Africa/Cairo",
-    "first_date": "2026-12-25"
+    "first_date": "2026-12-25",
+    "chat_id": "452861563"
   }
 }

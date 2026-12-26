@@ -218,7 +218,7 @@ async function main() {
     try { return JSON.parse(line); } catch { return null; }
   }).filter(Boolean) : [];
   const weeklyRunExists = ledger.some((entry) => ['weekly-check', 'weekly-digest'].includes(entry.type) && entry.date === weekly.date);
-  const chat = o.chat || reg.channel.chat_id || reg.channel.username;
+  const chat = o.chat || reg.weekly?.chat_id || reg.channel.chat_id || reg.channel.username;
 
   if (o['dry-run']) {
     console.log(`[weekly] ${weekly.due ? 'موعد الملخص' : 'لسه مش موعد الملخص'} · ${weekly.date} · ${items.length} تحديث غير منشور`);
