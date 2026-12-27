@@ -4,7 +4,7 @@
 # وبعدين يحفظ الحالة والسجل والصور في ريبو release-bot عن طريق save.py.
 #
 # الاستخدام:
-#   TOKEN_FILE=/path/to/token GH_PAT_FILE=/path/to/pat ./run-local.sh
+#   TELEGRAM_TOKEN_FILE=/path/to/token GH_PAT_FILE=/path/to/pat ./run-local.sh
 #
 # مفيش أي سر جوه الملف ده. التوكن والـPAT بيتقروا من ملفات بره الريبو.
 set -euo pipefail
@@ -16,13 +16,13 @@ cd "$REPO"
 # مين مسموح له بالأوامر الشخصية: حمدي بس. البوت fail-closed لو المتغير مش متحمّل.
 export BOT_OWNER_IDS="${BOT_OWNER_IDS:-452861563}"
 
-TOKEN_FILE="${TOKEN_FILE:-/home/sandbox/.vault/telegram-bot-hamdy-apps-channel-16fe84/password}"
+TELEGRAM_TOKEN_FILE="${TELEGRAM_TOKEN_FILE:-/home/sandbox/.vault/telegram-bot-hamdy-apps-channel-16fe84/password}"
 GH_PAT_FILE="${GH_PAT_FILE:-/home/sandbox/.vault/github-pat-seemoova-source-repo-workflow-958806/password}"
 REMOTE="${REMOTE:-origin}"
 BRANCH="${BRANCH:-main}"
 
-if [ ! -f "$TOKEN_FILE" ]; then
-  echo "مفيش ملف توكن في: $TOKEN_FILE" >&2
+if [ ! -f "$TELEGRAM_TOKEN_FILE" ]; then
+  echo "مفيش ملف توكن في: $TELEGRAM_TOKEN_FILE" >&2
   echo "هاته بـ: tools vault write-file --name \"Telegram bot - Hamdy apps channel\" --key password --return-channel app_chat" >&2
   exit 2
 fi
@@ -39,7 +39,7 @@ if [ -z "${BOT_OWNER_IDS:-}" ]; then
 fi
 echo "BOT_OWNER_IDS محمّل (${#BOT_OWNER_IDS} رقم/حروف)"
 
-python3 cover-bot/bot.py --once --token-file "$TOKEN_FILE"
+python3 cover-bot/bot.py --once --token-file "$TELEGRAM_TOKEN_FILE"
 
 # الحفظ في الريبو محتاج صلاحية دفع؛ لو مش موجودة بنكمّل من غير ما نوقف البوت
 if [ -f "$GH_PAT_FILE" ]; then
@@ -66,7 +66,7 @@ if command -v node >/dev/null 2>&1; then
   for app_id in "${SYNC_EXCLUDED_APPS[@]}"; do
     SYNC_ARGS+=(--exclude-app "$app_id")
   done
-  if node sync.mjs --token-file "$TOKEN_FILE" --gh-token-file "$GH_PAT_FILE" "${SYNC_ARGS[@]}"; then
+  if node sync.mjs --token-file "$TELEGRAM_TOKEN_FILE" --gh-token-file "$GH_PAT_FILE" "${SYNC_ARGS[@]}"; then
     if [ -n "$(git status --porcelain -- releases.jsonl daily.jsonl polls.jsonl)" ]; then
       git add releases.jsonl daily.jsonl polls.jsonl
       if git commit -q -m "channel-sync: $(date -u +%FT%TZ)"; then

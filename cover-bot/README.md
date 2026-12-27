@@ -57,7 +57,7 @@ tools vault write-file --name "Telegram bot - Hamdy apps channel" --key password
 tools vault write-file --name "GitHub PAT - seemoova-source (repo + workflow)" --key password --return-channel app_chat
 
 # ٤) شغّل دورة واحدة
-TOKEN_FILE=<مسار التوكن> GH_PAT_FILE=<مسار الـPAT> bash cover-bot/run-local.sh
+TELEGRAM_TOKEN_FILE=<مسار التوكن> GH_PAT_FILE=<مسار الـPAT> bash cover-bot/run-local.sh
 ```
 
 الدورة الواحدة بتاخد ثواني لو مفيش طلبات، ودقيقة أو دقيقتين لو فيه طلب (التوليد).
