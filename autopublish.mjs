@@ -76,7 +76,7 @@ async function releasesOf(repo) {
 const items = [];
 for (const app of REG.apps) {
   if (app.kind !== 'app' || !app.repo) continue;
-  const list = await releasesOf(app.repo);
+  const list = await releasesOf(app.release_repo || app.repo);
   const prefix = app.tag_prefix || '';
   const candidates = list
     .filter((r) => r && r.tag_name && !r.draft && !r.prerelease)
@@ -117,7 +117,7 @@ for (const it of todo) {
     const label = /\.apk$/i.test(a.name) ? 'أندرويد' : /\.(exe|zip)$/i.test(a.name) ? 'ويندوز' : 'الملف';
     return `${label}=${a.browser_download_url}`;
   });
-  links.push(`كل النسخ=${it.app.links?.releases || `https://github.com/${it.app.repo}/releases`}`);
+  links.push(`كل النسخ=${it.app.links?.releases || `https://github.com/${it.app.release_repo || it.app.repo}/releases`}`);
   const args = [path.join(HERE, 'publish.mjs'), '--app', it.app.id, '--version', it.version, '--notes', notes, '--date', String(it.rel.published_at || '').slice(0, 10)];
   for (const l of links) args.push('--link', l);
   if (o['token-file']) args.push('--token-file', o['token-file']);

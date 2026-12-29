@@ -104,7 +104,8 @@ async function main() {
   const trackedApps = releaseAppsForWeeklyDigest(reg.apps);
   const androidApp = { id: 'sarab-android', name_ar: 'سَراب', kind: 'app', repo: 'seemoova-source/siraj-reading', tag_prefix: 'sarrab-android-v' };
   const scanApps = [...trackedApps, ...(trackedApps.some((app) => app.id === androidApp.id) ? [] : [androidApp])];
-  const repos = [...new Set(scanApps.map((a) => a.repo))];
+  const repoOf = (a) => a.release_repo || a.repo;
+  const repos = [...new Set(scanApps.map(repoOf))];
   const found = [];
 
   for (const repo of repos) {
@@ -112,8 +113,10 @@ async function main() {
     if (!Array.isArray(rels)) continue;
     const latestByApp = new Map();
     for (const r of rels) {
+      const INTERNAL_MARKERS = ['اختبار داخلي', 'اختبار داخلية', 'مش للعرض', 'مش منشورة على القناة', 'نسخة اختبار'];
       if (!r.published_at || (since && new Date(r.published_at) < since) || r.draft || r.prerelease || !Array.isArray(r.assets) || r.assets.length === 0) continue;
-      const app = scanApps.find((a) => a.repo === repo && r.tag_name.startsWith(a.tag_prefix));
+      if (INTERNAL_MARKERS.some((m) => String(r.body || '').includes(m))) continue;
+      const app = scanApps.find((a) => repoOf(a) === repo && r.tag_name.startsWith(a.tag_prefix));
       if (!app) continue;
       const version = r.tag_name.slice(app.tag_prefix.length) || r.tag_name;
       const current = latestByApp.get(app.id);

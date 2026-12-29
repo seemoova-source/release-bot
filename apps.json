@@ -114,7 +114,8 @@
     "releases": "https://github.com/seemoova-source/siraj-reading/releases"
    },
    "group": "apps",
-   "blurb": "مساعد صوتي على الويندوز بيكلمك عربي، تقوله «يا سَراب» يرد عليك وينفّذ اللي عايزه."
+   "blurb": "مساعد صوتي على الويندوز بيكلمك عربي، تقوله «يا سَراب» يرد عليك وينفّذ اللي عايزه.",
+   "release_repo": "seemoova-source/release-bot"
   },
   {
    "id": "sarab-voice",
