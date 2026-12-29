@@ -91,7 +91,7 @@
     "android",
     "windows"
    ],
-   "version": "1.7.84",
+   "version": "1.7.92",
    "repo": "seemoova-source/siraj-reading",
    "tag_prefix": "sarrab-v",
    "links": {
@@ -306,7 +306,7 @@
    "platforms": [
     "android"
    ],
-   "version": "1.7.84",
+   "version": "1.7.92",
    "repo": "seemoova-source/siraj-reading",
    "tag_prefix": "sarrab-android-v",
    "links": {
@@ -324,7 +324,7 @@
     "windows",
     "web"
    ],
-   "version": "1.0.5",
+   "version": "1.0.14",
    "repo": "seemoova-source/maqam-al-harf",
    "tag_prefix": "v",
    "links": {
@@ -386,6 +386,39 @@
    },
    "group": "apps",
    "blurb": "لعبة 3D: كل رواية ليها عالمها وزعيمها، وفصولها بتتقاتل في الساحة."
+  },
+  {
+   "id": "dar-almalfat",
+   "name_ar": "دار الملفات",
+   "kind": "app",
+   "platforms": [
+    "android",
+    "windows"
+   ],
+   "version": "1.1.9",
+   "repo": "seemoova-source/dar-almalfat",
+   "tag_prefix": "v",
+   "links": {
+    "releases": "https://github.com/seemoova-source/dar-almalfat/releases"
+   },
+   "group": "apps",
+   "blurb": "مدير ملفات عربي بالكامل: تصفح، نسخ ونقل، ZIP وRAR، وأدوات صوت وفيديو وصور."
+  },
+  {
+   "id": "warshah",
+   "name_ar": "الورشة — ورشة حمدي خالد",
+   "kind": "app",
+   "platforms": [
+    "windows"
+   ],
+   "version": "0.4.1",
+   "repo": "seemoova-source/warshah",
+   "tag_prefix": "workshop-v",
+   "links": {
+    "releases": "https://github.com/seemoova-source/warshah/releases"
+   },
+   "group": "apps",
+   "blurb": "برنامج ويندوز خفيف فيه مهام بتشتغل فعلًا على رواياتك ومواقعك: فهرس، فحص موقع وأمان، واسأل Gemini."
   }
  ],
  "daily": {

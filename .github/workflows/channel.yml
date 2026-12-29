@@ -1,7 +1,8 @@
 name: channel-sync
 
 # المسار الوحيد للنشر على قناة @hamdiapps (التطبيقات وإصداراتها وصفحاتها بس):
-# يفحص الإصدارات والصفحات كل ٣٠ دقيقة، وينشر ملخصًا واحدًا يوم الجمعة بعد ٨ مساءً بتوقيت القاهرة.
+# كل إصدار جديد بينزل على القناة أول ما يترصد (autopublish.mjs)،
+# والصفحات بتتجمع في ملخص واحد يوم الجمعة بعد ٨ مساءً بتوقيت القاهرة (sync.mjs).
 # البوست اليومي لمقتطفات الروايات مابينشرش هنا: بيروح قناة الروايات @seemoova_novels
 # (daily.chat_id في apps.json)، وبيفضل على موعده إلا لو اتنشر ملخص الجمعة.
 # تشغيل يدوي: Actions ← channel-sync ← Run workflow.
@@ -49,6 +50,14 @@ jobs:
           printf '%s' "${{ github.token }}" > /tmp/gh-token
           test -s /tmp/tg-token || { echo "سر TELEGRAM_BOT_TOKEN فاضي أو مش متسجل"; exit 1; }
           test -s /tmp/gh-token
+
+      - name: نشر الإصدارات الجديدة فورًا على القناة
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node autopublish.mjs --dry-run --gh-token-file /tmp/gh-token
+          else
+            node autopublish.mjs --token-file /tmp/tg-token --gh-token-file /tmp/gh-token
+          fi
 
       - name: مزامنة الإصدارات + البوست اليومي
         run: |
